@@ -1,0 +1,20 @@
+# Status
+
+**Next:** M5, real geometry: tunnel alignments with stationing, assets as polylines (footprints included), the `Site`, the trough per segment, the builders on real alignments and the plan figure (SPEC §12.4). It may split, utilities then buildings.
+
+Last checkpoint: none yet.
+
+## Open
+- **Decided, not built:** a warning on a result where no validity range was checked (SPEC §5.2); each input's unit and how it was given in the summary (SPEC §6); the flag for an asset that ends where the trough is still significant, with a provisional 3 m margin (SPEC §8.3, TODO #15).
+- **Sources not verified:** the transverse trough's (TODO #2); the building method's originals (TODO #7). Results are for trying the library, not for design.
+- **Checkpoint 1's review items:** TODO #26.
+
+## Done
+- **M0** (2026-11-02): scaffolding, CI, release to PyPI on a tag.
+- **M1** (2026-11-03): (a) the transverse surface trough and the input rules; (b) the station-and-offset builder, the movement profile and the result; (c) the first figures, `gs.sweep` and the docs site.
+- **M2** (2026-11-04): (a) several tunnels by superposition; (b) movements below the surface.
+- **M3** (2026-11-06): (a) continuous pipes; (b) jointed pipes. The spreadsheet comparison was dropped; checking a real crossing another way is TODO #14.
+- **TODO quick fixes** (#18, #20, #21, #24) and **published text and input names** (#19, #22) (2026-11-10).
+- **M4** (2026-11-10): (a) building damage, from Mair, Taylor & Burland (1996); (b) the building figures and the buildings guide.
+
+Releases: `CHANGELOG.md`. Every merge: `git log --first-parent main`.
