@@ -5,7 +5,7 @@ The bibliography (SPEC §2.2): one entry per source garisenda cites, with its sh
 ## `bracegirdle1996`
 Bracegirdle, A., Mair, R. J., Nyren, R. J. & Taylor, R. N. (1996). A methodology for evaluating potential damage to cast iron pipes induced by tunnelling. In *Geotechnical Aspects of Underground Construction in Soft Ground*, eds R. J. Mair & R. N. Taylor, pp. 659–664. Balkema, Rotterdam.
 - Cited for: Eq. 1, settlement with the volume and width at the pipe's depth, and Eq. 2, the width at depth in clay, with the limit "only ... above the level of the crown of the tunnel" (p. 660).
-- Eq. 3 (horizontal movement) has a smudge in its denominator; read as y/(z₀ − z_p), not cited (`docs/work/m2b-subsurface.md`).
+- Eq. 3 (horizontal movement) has a smudge in its denominator; read as y/(z₀ − z_p), not cited (TODO #4).
 - Cited for (M3 (a)): the approach, ground strains "obtained directly by differentiating the displacements" (p. 660) and pipes that follow the ground (p. 663); Eqs. 7–9, curvature at the trough's center and peak hogging curvature and horizontal strain at √3 i (p. 662); combined tensile strain as bending plus axial strain (pp. 662–663).
 - Cited for (M3 (b)): Table 2, allowable joint rotation and pull-out, after Attewell et al. (1986), and the text on individual joints and the conservative pull-out (p. 661); Table 4, allowable increase in strain, and Herbert & Leach (1990)'s grey iron tensile values as quoted (p. 662); joints taken as rigid for bending strain (p. 663).
 - Eqs. 5–6 (p. 661), conservative joint rotation for one trough, are read but not used: Eq. 5's derivation can't be checked without Attewell et al. (1986), and it exceeds the joint geometry only for some pipe lengths (TODO #4).
@@ -32,7 +32,7 @@ Mair, R. J. & Taylor, R. N. (1997). Theme lecture: Bored tunnelling in the urban
 ## `mair1996`
 Mair, R. J., Taylor, R. N. & Burland, J. B. (1996). Prediction of ground movements and assessment of risk of building damage due to bored tunnelling. In *Geotechnical Aspects of Underground Construction in Soft Ground*, eds R. J. Mair & R. N. Taylor, pp. 713–718. Balkema, Rotterdam.
 - Cited for (M4 (a)): Table 1, damage categories, and Table 2, limiting tensile strain per category, after Boscardin & Cording (1989) (p. 715); Eqs. 7–9, the deep beam's bending and diagonal strains and the combined bending strain, after Burland & Wroth (1974), with the section's t and I, H from foundation to eaves, the zones split at the inflection points and E/G = 2.6 for masonry (§§4.1–4.3, p. 716); Eq. 10, the combined diagonal strain with Poisson's ratio 0.3, E/G = 12.5 for framed buildings (§4.5), and the preliminary assessment's 10 mm and 1/500 (§§5.1–5.3, p. 717).
-- Burland & Wroth (1974), Burland et al. (1977) and Boscardin & Cording (1989) are cited "after" it, 🔬 (TODO #7). The beam with any shear coefficient and Eq. 10's general form are garisenda's own derivation (`docs/work/m4a-building-damage.md`, Mechanics).
+- Burland & Wroth (1974), Burland et al. (1977) and Boscardin & Cording (1989) are cited "after" it, 🔬 (TODO #7). The beam with any shear coefficient and Eq. 10's general form are garisenda's own derivation, stated in the docstrings of `gs.buildings.burland_wroth_beam`, `gs.buildings.timoshenko_beam` and `gs.check_building`.
 - The text layer is OCR; read the page images. Verified 2026-11-10 (M4 (a)) against the page images.
 
 ## `jones2022`
@@ -45,3 +45,11 @@ Jones, B. (2022). *Soft Ground Tunnel Design*. First edition. CRC Press, Boca Ra
 Taylor, R. N. (1995). Tunnelling in soft ground in the UK. In *Underground Construction in Soft Ground*, eds K. Fujita & O. Kusakabe, pp. 123–126. Balkema, Rotterdam.
 - Cited for: Eq. 5, K = 0.325 + 0.175/(1 − z/z₀), after Mair et al. (1993), and the constant-volume direction of movement, toward a point 0.175 z₀/0.325 below the axis, p. 125. Eqs. 1–4 and 6 (p. 124–125) restate the surface trough (TODO #2).
 - Verified 2026-11-04 (M2 (b)).
+
+## `peck1969`
+Peck (1969), as named in `gs.sources.transverse_surface_trough`. The full reference isn't transcribed yet.
+- 🔬 Not read: cited by name only, for the Gaussian form of the transverse trough. TODO #2.
+
+## `oreilly_new1982`
+O'Reilly & New (1982), as named in `gs.sources.transverse_surface_trough`. The full reference isn't transcribed yet.
+- 🔬 Not read: cited by name only, for the trough width. TODO #2.

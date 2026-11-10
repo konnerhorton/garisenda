@@ -1,4 +1,4 @@
-# The docs site (docs/work/m1c-figures-sweep-docs.md, spec decisions 17-19).
+# The docs site (SPEC §12.3).
 # Build with:
 #   uv run --group docs python docs/prepare_site.py
 #   uv run --group docs zensical build --clean --strict
