@@ -2,7 +2,7 @@
 
 **Next:** M5, real geometry: tunnel alignments with stationing, assets as polylines (footprints included), the `Site`, the trough per segment, the builders on real alignments and the plan figure (SPEC §12.4). It may split, utilities then buildings.
 
-Last checkpoint: none yet.
+Last checkpoint: 1, after M4 (b), 2026-11-10, `8fe27aa`.
 
 ## Open
 - **Decided, not built:** a warning on a result where no validity range was checked (SPEC §5.2); each input's unit and how it was given in the summary (SPEC §6); the flag for an asset that ends where the trough is still significant, with a provisional 3 m margin (SPEC §8.3, TODO #15).
