@@ -36,11 +36,11 @@ Two troughs closer than about twice their width merge into one peak between the 
 
 ## What superposition assumes
 
-Each tunnel's movement is calculated as if the others weren't there, and the movements add. **Interaction between tunnels isn't modeled**: the second bore through ground already disturbed by the first usually has a larger volume loss, and the trough over twin bores can be eccentric, shifted toward the second. garisenda doesn't adjust either. Set each tunnel's volume loss as your judgment of it, through its own trough's `volume_loss`; above, the south bore, driven second, is given 1.5 %. The result records the assumption.
+Each tunnel's movement is calculated as if the others weren't there, and the movements add. **Interaction between tunnels isn't modeled**: garisenda doesn't change a tunnel's volume loss or the shape of its trough because another tunnel was driven before it. Set each tunnel's volume loss as your judgment of it, through its own trough's `volume_loss`; above, the south bore, driven second, is given 1.5 %. The result records the assumption.
 
 ## The figures
 
-The cross-section draws each tunnel parallel to the utility's reference tunnel (the one it was built from) at its offset and depth, named and dimensioned, with its axis dash-dot on every panel. The solid curve is the combined trough, and each tunnel's own trough is dashed, so you can see what was added. A tunnel that isn't parallel isn't drawn in the section, where it would mislead; a note under the figure names it. Its trough is still drawn, since it is part of the movement across the section, and the plan figure, which comes with real alignments, will show it.
+The cross-section draws each tunnel parallel to the utility's reference tunnel (the one it was built from) at its offset and depth, named and dimensioned, with its axis dash-dot on every panel. The solid curve is the combined trough, and each tunnel's own trough is dashed, so you can see what was added. A tunnel that isn't parallel isn't drawn in the section, where it would mislead; a note under the figure names it. Its trough is still drawn, since it is part of the movement across the section.
 
 The profile figure is unchanged: it draws the result's values.
 

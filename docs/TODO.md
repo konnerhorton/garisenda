@@ -26,7 +26,8 @@ Items to think through or research. Each item notes who owns it and the SPEC sec
 
 ### 3. Subsurface movements · You and Claude · SPEC §13 Q2
 - **To read:** Mair, Taylor & Bracegirdle (1993), *Géotechnique* 43(2), 315–320, the original of the clay method; check its equation and whether it states a validity limit other than the crown. If it does, it governs.
-- **Open:** a granular-specific method (SPEC §13 Q2); New & Bowers (1994) for movements close to the tunnel, below the crown, where the trough is flagged.
+- **Open:** a granular-specific method (SPEC §13 Q2), to replace the linear width (#28); New & Bowers (1994) for movements close to the tunnel, below the crown, where the trough is flagged.
+- **To read:** Mair & Taylor (1997) on why horizontal movement toward the axis may underestimate it near the trough's edge in sands; the below-the-surface guide states it without the reason.
 
 ### 4. Utility check definitions · You (supply) and Claude (verify) · SPEC §2.1, §7
 - **Open** (the checks themselves are built and derived by garisenda, SPEC §7):
@@ -93,3 +94,22 @@ From a whole-package review at `dc59a48` for whether an AI agent can use garisen
 - **Still 🟡, for M5 or later:** §3 the 2D trough placed in 3D (the flags are M5's), a bending polyline; §6 nominal-inch diameters and their preset; §8.2 an `elevation` or `depth` column; §8.3 a real alignment, the vertex error, the end-of-asset margin.
 - **SPEC holds one feature's detail:** API signatures and argument lists in §3 (the source interface, the profile, the trough at depth, superposition), §4 (the presets), §7 (both pipe checks), §8.3 (the building) and §9 (each figure's panels), most of SPEC's lines over 600 characters. Their only other home is merged work files. A `cleanup` unit checks each against its docstring or docs page, moves what's missing there, and cuts SPEC to the cross-cutting rule.
 - **For M5's intent:** `buildings/_check.py` imports 5 private helpers from `utilities/_continuous_pipe.py` and `utilities/_jointed_pipe.py` imports 8 (`_read_profile`, `_read_limit`, `_read_interaction`, `_utilization` and others); move them to a shared private module before M5 touches the checks. Stepped foundations, deferred to polylines, aren't in M5's scope row yet.
+
+## Docs review (2026-11-13)
+
+### 27. Units on every input · You and Claude · SPEC §6
+- **Decided direction:** every quantity needs an explicit unit; a plain number is refused, not read as SI. It isn't clear to a user which plain numbers count as unambiguous, so the current rule (SI where unambiguous, refused for percentages and angles) is hard to predict.
+- **Open, for a plan:** `garisenda._inputs.record()`'s `plain_number="read as SI"` path, every builder and source, the examples and most tests; whether vertex arrays (`Utility(vertices=...)`, `Building(vertices=...)`) and mappings such as `pipe_lengths` need units too; the error message that shows how to write each. Getting started says plain numbers are read as SI until then.
+
+### 28. Remove the linear trough width at depth · You and Claude · SPEC §3, §13 Q2
+- **Decided:** remove `gs.sources.linear_trough_width`; no source gives the width at depth it uses. Granular ground then has no method at depth until one is added (#3).
+- **To add instead:** Oteo's published method for the trough width at depth; search for other methods first.
+- **Touches:** SPEC §3 (the transverse trough at depth) and §5.2 (the crown limit applied to it by garisenda's choice), the below-the-surface guide (its linear method, the k sweep section), the sweep tests and examples that use it.
+
+### 29. "Station" for a result's points · You · SPEC §8.5
+- A result's points along an asset are called stations (`values` rows, `at_stations`, `station_merge_tolerance`, "critical stations" in the figures), and so is distance along a tunnel. "Station" is correct for both, so this may stay; the docs now say "tunnel station" for the tunnel's and define a result's stations on the Conventions page.
+- **Open:** whether to rename the points (e.g. "points") before the API is stable.
+
+### 30. Math not rendered by the local server · Claude · SPEC §12.3
+- The getting-started page's display equation renders on GitHub Pages but not under `zensical serve`. Find why (the MathJax setup in `docs/site/javascripts/mathjax.js` and instant navigation's `document$` are the first suspects).
+

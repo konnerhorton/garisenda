@@ -6,7 +6,7 @@
 [project]
 site_name = "garisenda"
 site_url = "https://konnerhorton.github.io/garisenda/"
-site_description = "Ground movements from tunneling and their effect on utilities and buildings, traceable, with figures for every result"
+site_description = "Ground movements from underground excavations and their effect on utilities and buildings, traceable, with figures for every result"
 repo_url = "https://github.com/konnerhorton/garisenda"
 docs_dir = "docs/site"
 site_dir = "build/site"
@@ -45,6 +45,7 @@ nav = [
 language = "en"
 features = [
   "content.code.copy",
+  "content.tooltips",
   "navigation.footer",
   "navigation.instant",
   "navigation.sections",
@@ -85,9 +86,11 @@ pymdownx.highlight.line_spans = "__span"
 pymdownx.highlight.pygments_lang_class = true
 pymdownx.inlinehilite = {}
 pymdownx.smartsymbols = {}
+pymdownx.snippets.auto_append = ["glossary.md"]
 pymdownx.snippets.base_path = [
   "docs/site/examples",
   "docs/site/img/generated",
+  "docs/includes",
 ]
 pymdownx.snippets.check_paths = true
 pymdownx.superfences = {}
