@@ -18,7 +18,7 @@ duct = gs.utilities.perpendicular_utility(
     start_offset=-8 * u.m,
     end_offset=24 * u.m,
     depth=1.2 * u.m,
-    elevation_reference="crown",
+    elevation_reference="top",
     diameter=0.9 * u.m,
 )
 result = gs.movement_profile(duct, trough, spacing=2 * u.m)

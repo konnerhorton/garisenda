@@ -17,7 +17,7 @@ sewer = gs.utilities.perpendicular_utility(
     end_offset=15 * u.m,
     elevation=96.4 * u.m,
     ground_elevation=100.0 * u.m,
-    elevation_reference="invert",
+    elevation_reference="bottom",
     diameter=0.6 * u.m,
 )
 print("vertices (x, y, depth of the axis), m:")

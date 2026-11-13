@@ -45,7 +45,7 @@ def case_c():
         depth=None,
         elevation=97.0,
         ground_elevation=100.0,
-        elevation_reference="invert",
+        elevation_reference="bottom",
         diameter=0.6,
     )
     return gs.movement_profile(utility, source, spacing=5.0)

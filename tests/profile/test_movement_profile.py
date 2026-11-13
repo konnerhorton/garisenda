@@ -278,9 +278,7 @@ def test_case_d_at_45_degrees():
 # AC 8: below the surface
 
 
-@pytest.mark.parametrize(
-    ("reference", "elevation"), [("invert", 97.0), ("crown", 97.6)]
-)
+@pytest.mark.parametrize(("reference", "elevation"), [("bottom", 97.0), ("top", 97.6)])
 def test_case_c_buried_is_outside_with_surface_values(reference, elevation):
     result = case_a(
         depth=None,
@@ -367,7 +365,7 @@ def test_utility_through_the_bore_raises_naming_it():
 def test_bore_error_gives_the_bore_the_utility_and_a_remedy():
     # At 0.5 m spacing, 11 stations lie inside the bore, at |o| < 3 m.
     with pytest.raises(ValueError) as caught:
-        case_a(spacing=0.5, depth=19.85, elevation_reference="crown")
+        case_a(spacing=0.5, depth=19.85, elevation_reference="top")
     message = str(caught.value)
     assert "[" not in message
     assert message == (
@@ -375,7 +373,7 @@ def test_bore_error_gives_the_bore_the_utility_and_a_remedy():
         "from 17.5 to 22.5 m along the segment. The bore has its axis at depth "
         "20 m and diameter 6 m, so it spans depths 17 to 23 m. The utility's "
         "axis is at depth 20 m. Check its depth, and its elevation_reference "
-        "('crown'), which is converted to the axis with the given diameter."
+        "('top'), which is converted to the axis with the given diameter."
     )
 
 

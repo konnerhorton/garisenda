@@ -15,6 +15,7 @@ garisenda is pre-alpha: the API can change between releases, and the transverse 
 - **A Buildings guide** on the docs site.
 
 ### Changed
+- **A utility's `elevation_reference` is `"bottom"`, `"axis"` or `"top"`**, no longer `"invert"`, `"axis"` or `"crown"`. Bottom and top are on the pipe's outside, as its diameter is, so the conversion to the axis is exact and no longer records a wall-thickness assumption. A surveyed invert is inside the pipe: subtract the wall thickness to give the bottom.
 - `gs.movement_profile`'s first argument is named `asset`, since it takes a utility or a building. Passing it by position, as every example does, is unchanged.
 - The utility's inputs are named for it in a result: `utility.diameter`, `utility.depth`, `utility.station`. A single tunnel's keep their names (`diameter`, `volume_loss`), so no two inputs share a name. A sweep over a utility input names it so: `vary={"utility.depth": ...}`, with your function taking `utility_depth`.
 - A source in `gs.superpose` can't be named `utility`.

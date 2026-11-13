@@ -234,7 +234,7 @@ Every table describes 3D geometry. Station-and-offset input is a way of building
 - 🟡 **A built asset whose ends fall where the trough is still significant is flagged**, because strains beyond its ends aren't checked. The margin is provisionally 3 m, a constant recorded on the result: the asset is flagged when one of the source's critical distances lies beyond an end, or within the margin inside it. Whether it applies to the profile or only to the checks is open (TODO #15).
 
 **Both:**
-- **A utility's elevation reference is a required argument** (`"invert"`, `"axis"` or `"crown"`), converted to the axis using the diameter. Survey data comes in all three, and a wrong guess shifts the pipe by its diameter. The conversion uses D/2 and ignores the wall thickness, recorded as an assumption.
+- **A utility's elevation reference is a required argument** (`"bottom"`, `"axis"` or `"top"`), converted to the axis using the diameter, a wrong guess shifting the pipe by its diameter. Bottom and top are on the pipe's outside, as the diameter is, so D/2 converts them exactly. A surveyed invert is inside the pipe: the user subtracts the wall thickness to give the bottom, since garisenda doesn't know it, and the docs say so.
 
 ### 8.4 The site
 - **A thin `Site` bundle** holds the tables for one assessment: the ground surface (§8.2), tunnels, utilities and buildings. It validates that they are consistent (units, one of depth or elevation) and carries them together. It does no analysis; the analyses stay plain functions that can also take the tables directly.

@@ -12,10 +12,10 @@ if TYPE_CHECKING:
     from garisenda.buildings._building import Building
     from garisenda.utilities._utility import Utility
 
-ElevationReference = Literal["invert", "axis", "crown"]
-"""Which point of the pipe's section a given depth or elevation is at."""
+ElevationReference = Literal["bottom", "axis", "top"]
+"""Which point of the pipe's outside a given depth or elevation is at."""
 
-ELEVATION_REFERENCES: tuple[ElevationReference, ...] = ("invert", "axis", "crown")
+ELEVATION_REFERENCES: tuple[ElevationReference, ...] = ("bottom", "axis", "top")
 
 type Asset = Utility | Building
 """An asset a movement profile runs along: a utility or a building's wall."""
@@ -36,9 +36,10 @@ class BuildRecord:
         looking up-station.
     orientation : {"perpendicular"}
         Its plan direction relative to the tunnel.
-    elevation_reference : {"invert", "axis", "crown"} or None
-        For a utility, the point of the pipe's section the given depth or
-        elevation was at; None for a building, whose wall has no section.
+    elevation_reference : {"bottom", "axis", "top"} or None
+        For a utility, the point of the pipe the given depth or elevation was
+        at: the outside bottom, the axis or the outside top; None for a
+        building, whose wall has no section.
     """
 
     tunnel: IdealizedTunnel
