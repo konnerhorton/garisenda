@@ -1,12 +1,12 @@
 # Status
 
-**Next:** M5, real geometry: tunnel alignments with stationing, assets as polylines (footprints included), the `Site`, the trough per segment, the builders on real alignments and the plan figure (SPEC §12.4). It may split, utilities then buildings.
+**Next:** Loganathan & Poulos (1998) at depth, a unit of its own (`docs/work/loganathan-poulos.md`), then horizontal movement across all methods (TODO #31), then M5, real geometry: tunnel alignments with stationing, assets as polylines (footprints included), the `Site`, the trough per segment, the builders on real alignments and the plan figure (SPEC §12.4). It may split, utilities then buildings.
 
 Last checkpoint: 1, after M4 (b), 2026-11-10, `8fe27aa`.
 
 ## Open
 - **Decided, not built:** a warning on a result where no validity range was checked (SPEC §5.2); each input's unit and how it was given in the summary (SPEC §6); the flag for an asset that ends where the trough is still significant, with a provisional 3 m margin (SPEC §8.3, TODO #15).
-- **Sources not verified:** the transverse trough's (TODO #2); the building method's originals (TODO #7). Results are for trying the library, not for design.
+- **Sources not verified:** the transverse trough's (TODO #2); the building method's originals (TODO #7); the originals of Oteo's width, cited through the authors' own restatements (TODO #33). Results are for trying the library, not for design.
 - **Checkpoint 1's review items:** TODO #26.
 
 ## Done
@@ -16,5 +16,6 @@ Last checkpoint: 1, after M4 (b), 2026-11-10, `8fe27aa`.
 - **M3** (2026-11-06): (a) continuous pipes; (b) jointed pipes. The spreadsheet comparison was dropped; checking a real crossing another way is TODO #14.
 - **TODO quick fixes** (#18, #20, #21, #24) and **published text and input names** (#19, #22) (2026-11-10).
 - **M4** (2026-11-10): (a) building damage, from Mair, Taylor & Burland (1996); (b) the building figures and the buildings guide.
+- **Oteo's trough width at depth** (2026-11-14): Oteo et al. (2003)'s two methods replace the linear width (TODO #28).
 
 Releases: `CHANGELOG.md`. Every merge: `git log --first-parent main`.
