@@ -17,7 +17,7 @@ from garisenda.sources._segment import (
     read_points,
     read_segment,
 )
-from garisenda.sources._trough_width import LINEAR_NAME, TroughWidth
+from garisenda.sources._trough_width import TroughWidth
 from garisenda.sources._tunnel import IdealizedTunnel
 
 DEPTH_TOLERANCE = 1e-3
@@ -225,6 +225,9 @@ def transverse_trough(
         tunnel=tunnel,
         volume_loss=ratio,
         trough_width=width,
+        width_coefficients=width.coefficients(
+            axis_depth=tunnel.axis_depth, diameter=tunnel.diameter
+        ),
         volume_factor=ratio * area / math.sqrt(2 * math.pi),
         depth_tolerance=DEPTH_TOLERANCE,
         inputs=(
@@ -259,6 +262,8 @@ class TransverseTrough:
         V_L, as a fraction.
     trough_width : TroughWidth
         The width method.
+    width_coefficients : tuple of two floats
+        (c0, c1), dimensionless, the width method resolved against the tunnel.
     volume_factor : float
         Q = V_L A / sqrt(2 pi), in m^2.
     depth_tolerance : float
@@ -274,6 +279,7 @@ class TransverseTrough:
     tunnel: IdealizedTunnel
     volume_loss: float
     trough_width: TroughWidth
+    width_coefficients: tuple[float, float]
     volume_factor: float
     depth_tolerance: float
     inputs: tuple[InputRecord, ...]
@@ -288,7 +294,9 @@ class TransverseTrough:
     def width_at(self, depth: float | FloatArray) -> float | FloatArray:
         """Return i in m at a depth, with depth capped at the crown."""
         capped = np.minimum(depth, self.crown_depth)
-        width = self.trough_width.at(depth=capped, axis_depth=self.tunnel.axis_depth)
+        c0, c1 = self.width_coefficients
+        z0 = self.tunnel.axis_depth
+        width: float | FloatArray = c0 * z0 + c1 * (z0 - capped)
         return float(width) if np.ndim(width) == 0 else width
 
     def evaluate(self, *, x: object, y: object, depth: object) -> Movement:
@@ -445,11 +453,9 @@ class TransverseTrough:
         crown = self.crown_depth
         deep = depth > crown + self.depth_tolerance
         z = np.where(deep, crown, depth)
-        width = self.trough_width
-        i = np.asarray(
-            width.at(depth=z, axis_depth=self.tunnel.axis_depth), dtype=np.float64
-        )
-        c1 = width.rate
+        c0, c1 = self.width_coefficients
+        z0 = self.tunnel.axis_depth
+        i = np.asarray(c0 * z0 + c1 * (z0 - z), dtype=np.float64)
         r = o / i
         gauss = self.volume_factor * np.exp(-(r**2) / 2)
 
@@ -499,7 +505,7 @@ class TransverseTrough:
         if deep_points:
             linear = (
                 "; applied to the linear method by garisenda"
-                if width.name == LINEAR_NAME
+                if self.trough_width.crown_limit_by_garisenda
                 else ""
             )
             flags = (

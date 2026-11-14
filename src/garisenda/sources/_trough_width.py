@@ -1,6 +1,7 @@
 """How the transverse trough's width changes with depth: the width methods."""
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import numpy as np
@@ -46,21 +47,31 @@ LINEAR_ASSUMPTIONS = (
 class TroughWidth:
     """A method for the transverse trough's width at depth.
 
-    Made by `mair_trough_width` or `linear_trough_width`, not directly. Both
-    give a width linear in depth, i(z) = c0 z0 + c1 (z0 - z), with z the
-    depth and z0 the tunnel's axis depth.
+    Made by the width methods (`mair_trough_width` and the others), not
+    directly. Every method gives a width linear in depth,
+    i(z) = c0 z0 + c1 (z0 - z), with z the depth and z0 the tunnel's axis
+    depth; the coefficients (c0, c1) may depend on the tunnel, so the method
+    resolves them against its axis depth and diameter.
 
     Attributes
     ----------
     name : str
         The method's name, recorded as the ``trough_width`` input's value.
-    surface_coefficient : float
-        c0, dimensionless.
-    rate : float
-        c1, dimensionless: the width decreases by c1 per unit of depth.
+    resolve : callable
+        ``resolve(axis_depth, diameter) -> (c0, c1)``, both dimensionless,
+        with the axis depth and diameter in m: c0 z0 is the width at the axis
+        depth, and the width decreases by c1 per unit of depth.
+    depth_volume_ratio : float
+        theta, the trough's volume below the surface as a fraction of its
+        volume at the surface; 1 where the method keeps the volume constant.
+    range_flags : tuple of (str, str)
+        One (reason, limit) pair for each of the method's inputs outside its
+        range, which the trough flags ``"outside"`` at every point.
+    crown_limit_by_garisenda : bool
+        Whether the crown limit is applied to this method by garisenda rather
+        than stated by its source; it changes the wording of the trough's flag.
     inputs : tuple of InputRecord
-        The method's own inputs (``trough_width_parameter`` for the linear
-        method; none for Mair's).
+        The method's own inputs.
     equations : tuple of str
         The method's equations.
     source : str
@@ -70,14 +81,38 @@ class TroughWidth:
     """
 
     name: str
-    surface_coefficient: float
-    rate: float
+    resolve: Callable[[float, float], tuple[float, float]]
+    depth_volume_ratio: float
+    range_flags: tuple[tuple[str, str], ...]
+    crown_limit_by_garisenda: bool
     inputs: tuple[InputRecord, ...]
     equations: tuple[str, ...]
     source: str
     assumptions: tuple[str, ...]
 
-    def at(self, *, depth: float | FloatArray, axis_depth: float) -> float | FloatArray:
+    def coefficients(
+        self, *, axis_depth: float, diameter: float
+    ) -> tuple[float, float]:
+        """Return (c0, c1), both dimensionless, for a tunnel.
+
+        Parameters
+        ----------
+        axis_depth : float
+            z0, the tunnel's axis depth in m.
+        diameter : float
+            D, the tunnel's diameter in m.
+
+        Returns
+        -------
+        tuple of two floats
+            c0 and c1 in i(z) = c0 z0 + c1 (z0 - z).
+        """
+        c0, c1 = self.resolve(axis_depth, diameter)
+        return float(c0), float(c1)
+
+    def at(
+        self, *, depth: float | FloatArray, axis_depth: float, diameter: float
+    ) -> float | FloatArray:
         """Return the trough width i, in m, at a depth.
 
         Computed as i = c0 z0 + c1 (z0 - z), never as K (z0 - z), so it stays
@@ -90,15 +125,16 @@ class TroughWidth:
             z, depth below the ground surface in m, positive downward.
         axis_depth : float
             z0, the tunnel's axis depth in m.
+        diameter : float
+            D, the tunnel's diameter in m.
 
         Returns
         -------
         float or numpy.ndarray
             i, in m.
         """
-        width: float | FloatArray = (
-            self.surface_coefficient * axis_depth + self.rate * (axis_depth - depth)
-        )
+        c0, c1 = self.coefficients(axis_depth=axis_depth, diameter=diameter)
+        width: float | FloatArray = c0 * axis_depth + c1 * (axis_depth - depth)
         return width
 
 
@@ -138,13 +174,20 @@ def mair_trough_width() -> TroughWidth:
     """
     return TroughWidth(
         name=MAIR_NAME,
-        surface_coefficient=0.175,
-        rate=0.325,
+        resolve=_mair_coefficients,
+        depth_volume_ratio=1.0,
+        range_flags=(),
+        crown_limit_by_garisenda=False,
         inputs=(),
         equations=MAIR_EQUATIONS,
         source=MAIR_SOURCE,
         assumptions=MAIR_ASSUMPTIONS,
     )
+
+
+def _mair_coefficients(axis_depth: float, diameter: float) -> tuple[float, float]:
+    """Mair et al. (1993)'s (c0, c1), the same for every tunnel."""
+    return 0.175, 0.325
 
 
 @judgments(
@@ -198,8 +241,10 @@ def linear_trough_width(*, trough_width_parameter: object) -> TroughWidth:
         raise ValueError(f"trough_width_parameter must be positive, not {k}.")
     return TroughWidth(
         name=LINEAR_NAME,
-        surface_coefficient=0.0,
-        rate=k,
+        resolve=lambda axis_depth, diameter: (0.0, k),
+        depth_volume_ratio=1.0,
+        range_flags=(),
+        crown_limit_by_garisenda=True,
         inputs=(k_record,),
         equations=LINEAR_EQUATIONS,
         source=LINEAR_SOURCE,
