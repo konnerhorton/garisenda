@@ -260,8 +260,9 @@ OTEO_SOURCE = (
     "y parámetros geotécnicos de diseño en la ampliación del metro de Madrid, "
     "Revista de Obras Públicas 3429: the trough at depth, Fig. 13, p. 61; "
     "i0 = alpha z0, p. 59. Reprinted by Díez Rubio & Oteo Mazo (2014), "
-    "Revista de Obras Públicas 3557, Fig. 10, p. 62. Crown limit: Bracegirdle "
-    "et al. (1996), p. 660, applied by garisenda."
+    "Revista de Obras Públicas 3557, Fig. 10, p. 62. Horizontal movement: "
+    "garisenda's, from constant volume (Taylor 1995, p. 125); the source gives "
+    "none. Crown limit: Bracegirdle et al. (1996), p. 660, applied by garisenda."
 )
 OTEO_SAGASETA_SOURCE = (
     "Oteo Mazo, Rodríguez Ortiz & Mendaña Saavedra (2003), Sobre los sistemas "
@@ -269,8 +270,9 @@ OTEO_SAGASETA_SOURCE = (
     "Revista de Obras Públicas 3429: the trough at depth, Fig. 13, p. 61. "
     "Surface width after Sagaseta & Oteo (1974), as restated by Oteo et al. "
     "(2003), p. 59 and Díez Rubio & Oteo Mazo (2014), Revista de Obras "
-    "Públicas 3557, p. 61. Crown limit: Bracegirdle et al. (1996), p. 660, "
-    "applied by garisenda."
+    "Públicas 3557, p. 61. Horizontal movement: garisenda's, from constant "
+    "volume (Taylor 1995, p. 125); the source gives none. Crown limit: "
+    "Bracegirdle et al. (1996), p. 660, applied by garisenda."
 )
 
 OTEO_DEPTH_EQUATIONS = (
@@ -282,6 +284,40 @@ OTEO_DEPTH_EQUATIONS = (
 )
 OTEO_EQUATIONS = ("i0 = k z0", *OTEO_DEPTH_EQUATIONS)
 OTEO_SAGASETA_EQUATIONS = ("i0 = eta D (0.52 z0 / D - 0.21)", *OTEO_DEPTH_EQUATIONS)
+
+OTEO_ASSUMPTIONS = (
+    "Oteo et al. (2003)'s method was developed for Madrid's ground (their "
+    "section 4); garisenda can't check the ground.",
+    "theta's choice isn't explained by the source, which gives only its range, "
+    "0.8-1.0.",
+    "theta = 1 at the surface (within 1 mm of it) and the caller's theta at "
+    "every depth below it, a step at the surface: garisenda's reading of "
+    "V_s,z = theta V_s,0, the volume at depth as a fraction of the volume at "
+    "the surface. Fig. 13 as printed would scale the surface trough by theta "
+    "too.",
+    "sqrt(2 pi) where Oteo et al. (2003) print its rounded value 2.5, in "
+    "V_s = 2.5 i delta_max, so the surface trough is the same Gaussian as "
+    "every method's.",
+    "Horizontal movement is garisenda's: constant volume (Taylor 1995) applied "
+    "to Oteo et al. (2003)'s settlement at depth, which gives none. Its vectors "
+    "point at the invert, D/2 below the axis; in sands, movement toward a point "
+    "on the centerline may underestimate horizontal movement near the edge of "
+    "the trough (Mair & Taylor 1997, p. 2362).",
+)
+OTEO_K_ASSUMPTIONS = (
+    "No validity range is checked for k: Oteo et al. (2003) give alpha of the "
+    "order of 0.5-0.6 from Madrid measurements (p. 59), not a stated range.",
+)
+OTEO_SAGASETA_ASSUMPTIONS = (
+    "Sagaseta & Oteo (1974)'s surface width is for homogeneous ground without "
+    "considerable influence of the fill (H_p <= 1-1.5 D; Oteo et al. 2003, "
+    "p. 59), which garisenda can't check without the ground profile.",
+)
+
+THETA_RANGE = (0.8, 1.0)
+"""theta's range, Oteo et al. (2003), Fig. 13."""
+ETA_RANGE = (0.75, 1.25)
+"""eta's range, Oteo et al. (2003), p. 59; Díez Rubio & Oteo (2014), p. 61."""
 
 DEPTH_VOLUME_RATIO = (
     "theta, the trough's volume below the surface as a fraction of its volume "
@@ -304,6 +340,28 @@ def _positive(name: str, value: object) -> tuple[float, InputRecord]:
     if not (math.isfinite(number) and number > 0):
         raise ValueError(f"{name} must be positive and finite, not {number}.")
     return number, entry
+
+
+def _range_flag(
+    name: str, value: float, limits: tuple[float, float], source: str
+) -> tuple[tuple[str, str], ...]:
+    """Return a (reason, limit) range flag if `value` is outside `limits`."""
+    low, high = limits
+    if low <= value <= high:
+        return ()
+    return (
+        (
+            f"{name} = {value:.6g} is outside the range {source} give for it; "
+            "the trough there is extrapolated.",
+            f"{low:g} <= {name} <= {high:g}",
+        ),
+    )
+
+
+def _theta_flags(theta: float) -> tuple[tuple[str, str], ...]:
+    return _range_flag(
+        "depth_volume_ratio", theta, THETA_RANGE, "Oteo et al. (2003), Fig. 13,"
+    )
 
 
 def _oteo_coefficients(
@@ -369,6 +427,29 @@ def oteo_trough_width(
     ValueError
         If one isn't positive and finite.
 
+    Notes
+    -----
+    theta = 1 at the surface, within 1 mm of it, so the surface trough is
+    `transverse_surface_trough`'s settlement with the same k; below it the
+    caller's theta applies at every depth, a step at the surface. Fig. 13 as
+    printed applies theta at z = 0 too, which would scale the surface trough;
+    garisenda reads theta as the ratio of the volume at depth to the volume
+    at the surface, V_s,z = theta V_s,0, which is 1 there by definition.
+    The paper's V_s = 2.5 i delta_max is the Gaussian's volume with sqrt(2 pi)
+    rounded; garisenda uses sqrt(2 pi).
+
+    Horizontal movement is garisenda's, not the paper's, which gives none:
+    constant volume (Taylor 1995, p. 125) holds below the surface, where the
+    volume theta V_L A doesn't change with depth, and gives
+    u_n = -o S / (z_i - z), toward the invert. At the surface it is z0 / z_i
+    of `transverse_surface_trough`'s, which points at the axis; across the
+    step it is 1 / theta of the value just below, as settlement is.
+
+    Validity: no limit in depth is stated; garisenda applies Bracegirdle et
+    al. (1996, p. 660)'s crown limit, and the trough flags deeper points.
+    theta outside 0.8-1.0 is flagged ``"outside"`` at every point. No range
+    is checked for k. The method was developed for Madrid's ground.
+
     Source: Oteo Mazo, Rodríguez Ortiz & Mendaña Saavedra (2003), Revista de
     Obras Públicas 3429, Fig. 13, p. 61 and p. 59; reprinted by Díez Rubio &
     Oteo Mazo (2014), Revista de Obras Públicas 3557, Fig. 10, p. 62.
@@ -379,12 +460,12 @@ def oteo_trough_width(
         name=OTEO_NAME,
         resolve=_oteo_coefficients(lambda axis_depth, diameter: k * axis_depth),
         depth_volume_ratio=theta,
-        range_flags=(),
+        range_flags=_theta_flags(theta),
         crown_limit_by_garisenda=True,
         inputs=(k_record, theta_record),
         equations=OTEO_EQUATIONS,
         source=OTEO_SOURCE,
-        assumptions=(),
+        assumptions=(*OTEO_ASSUMPTIONS, *OTEO_K_ASSUMPTIONS),
     )
 
 
@@ -434,6 +515,18 @@ def oteo_sagaseta_trough_width(
     ValueError
         If one isn't positive and finite.
 
+    Notes
+    -----
+    theta at the surface, the step below it, sqrt(2 pi) for 2.5 and the
+    horizontal movement are as for `oteo_trough_width`.
+
+    Validity: garisenda applies Bracegirdle et al. (1996, p. 660)'s crown
+    limit, and the trough flags deeper points. eta outside 0.75-1.25 and
+    theta outside 0.8-1.0 are flagged ``"outside"`` at every point. The
+    surface width is for homogeneous ground without considerable influence
+    of the fill, H_p <= 1-1.5 D (Oteo et al. 2003, p. 59), which garisenda
+    can't check; the method was developed for Madrid's ground.
+
     Source: Oteo Mazo, Rodríguez Ortiz & Mendaña Saavedra (2003), Revista de
     Obras Públicas 3429, Fig. 13, p. 61 and p. 59; Díez Rubio & Oteo Mazo
     (2014), Revista de Obras Públicas 3557, p. 61; after Sagaseta & Oteo
@@ -449,10 +542,18 @@ def oteo_sagaseta_trough_width(
             )
         ),
         depth_volume_ratio=theta,
-        range_flags=(),
+        range_flags=(
+            *_range_flag(
+                "ground_parameter",
+                eta,
+                ETA_RANGE,
+                "Oteo et al. (2003), p. 59 and Díez Rubio & Oteo (2014), p. 61,",
+            ),
+            *_theta_flags(theta),
+        ),
         crown_limit_by_garisenda=True,
         inputs=(eta_record, theta_record),
         equations=OTEO_SAGASETA_EQUATIONS,
         source=OTEO_SAGASETA_SOURCE,
-        assumptions=(),
+        assumptions=(*OTEO_ASSUMPTIONS, *OTEO_SAGASETA_ASSUMPTIONS),
     )

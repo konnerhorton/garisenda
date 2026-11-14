@@ -242,7 +242,7 @@ def test_case_d_below_the_crown(make, width, settlement, horizontal):
 def test_only_the_linear_flag_says_the_limit_is_garisendas():
     mine = at(linear(), 5.0, 19.0).flags[0].reason
     theirs = at(mair(), 5.0, 19.0).flags[0].reason
-    assert "applied to the linear method by garisenda" in mine
+    assert "applied to the width method 'linear' by garisenda" in mine
     assert "garisenda" not in theirs
 
 
@@ -281,9 +281,10 @@ def test_trough_width_missing_raises_the_judgment_error():
 
 
 @pytest.mark.parametrize("value", [0.5, "mair", 0.5 * u.dimensionless])
-def test_trough_width_not_a_method_raises_naming_both(value):
+def test_trough_width_not_a_method_raises_naming_them(value):
     with pytest.raises(
-        TypeError, match=r"mair_trough_width\(\).*linear_trough_width\("
+        TypeError,
+        match=r"mair_trough_width\(\).*oteo_trough_width\(.*oteo_sagaseta_trough_width\(",
     ):
         gs.sources.transverse_trough(
             tunnel(), volume_loss=1 * u.percent, trough_width=value

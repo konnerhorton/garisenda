@@ -409,4 +409,6 @@ def test_troughs_at_depth_flag_below_each_crown_by_source():
     assert [flag.source for flag in movement.flags] == ["north", "south"]
     assert all(flag.points == (0, 1, 2) for flag in movement.flags)
     assert "garisenda" not in movement.flags[0].reason
-    assert "applied to the linear method by garisenda" in movement.flags[1].reason
+    assert (
+        "applied to the width method 'linear' by garisenda" in movement.flags[1].reason
+    )

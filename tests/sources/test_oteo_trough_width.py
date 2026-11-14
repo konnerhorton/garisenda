@@ -458,3 +458,229 @@ def test_a_missing_judgment_raises_naming_it(make, arguments, missing):
 def test_a_bad_judgment_raises(make, name, other, value):
     with pytest.raises(ValueError, match=f"{name} must be positive and finite"):
         make(**{name: value, other: 0.9})
+
+
+# Criterion 11: no flag about horizontal movement
+
+
+@pytest.mark.parametrize(
+    "width",
+    [oteo(), oteo_sagaseta(), oteo(theta=0.7), oteo_sagaseta(eta=2.0, theta=1.2)],
+)
+def test_no_flag_mentions_horizontal_movement(width):
+    movement = at(trough(width), [0.0, 5.0, 5.0], [0.0, 10.0, 19.0])
+    assert movement.flags
+    for flag in movement.flags:
+        assert "horizontal" not in flag.reason.lower()
+
+
+# Criterion 12: validity
+
+
+@pytest.mark.parametrize("make", [oteo, oteo_sagaseta])
+def test_below_the_crown(make):
+    source = trough(make(), azimuth=30.0)
+    movement = at(source, [5.0, 5.0], [19.0, 10.0])
+    assert list(movement.verdict) == ["outside", "within"]
+    if make is oteo:
+        assert movement.displacement[0, 2] == golden("0.0062002189")
+    crown = at(source, 5.0, 17.0)
+    np.testing.assert_array_equal(movement.displacement[0], crown.displacement[0])
+    assert np.all(movement.gradient[0, :, 2] == 0)
+    assert np.all(movement.hessian[0, :, 2, :] == 0)
+    assert np.all(movement.hessian[0, :, :, 2] == 0)
+    for axis in (1, 2, 3):
+        assert np.all(np.take(movement.third_derivative[0], 2, axis=axis) == 0)
+    (flag,) = movement.flags
+    assert flag.verdict == "outside"
+    assert flag.points == (0,)
+    assert "(Bracegirdle et al. 1996, p. 660; applied to the width method" in (
+        flag.reason
+    )
+    assert "Oteo et al. (2003)" in flag.reason
+    assert "by garisenda" in flag.reason
+
+
+POINTS = ([0.0, 5.0, 10.0], [0.0, 10.0, 16.0])
+
+
+@pytest.mark.parametrize(
+    ("width", "verdict"),
+    [
+        (oteo(theta=0.8), "within"),
+        (oteo(theta=1.0), "within"),
+        (oteo_sagaseta(eta=0.75), "within"),
+        (oteo_sagaseta(eta=1.25), "within"),
+        (oteo(k=0.4), "within"),
+    ],
+)
+def test_within_the_ranges(width, verdict):
+    movement = at(trough(width), *POINTS)
+    assert list(movement.verdict) == [verdict] * 3
+    assert movement.flags == ()
+
+
+@pytest.mark.parametrize(
+    ("width", "name", "value", "limit"),
+    [
+        (
+            oteo(theta=0.79),
+            "depth_volume_ratio",
+            "0.79",
+            "0.8 <= depth_volume_ratio <= 1",
+        ),
+        (
+            oteo(theta=1.01),
+            "depth_volume_ratio",
+            "1.01",
+            "0.8 <= depth_volume_ratio <= 1",
+        ),
+        (oteo(theta=90), "depth_volume_ratio", "90", "0.8 <= depth_volume_ratio <= 1"),
+        (
+            oteo_sagaseta(theta=0.79),
+            "depth_volume_ratio",
+            "0.79",
+            "0.8 <= depth_volume_ratio <= 1",
+        ),
+        (
+            oteo_sagaseta(eta=0.74),
+            "ground_parameter",
+            "0.74",
+            "0.75 <= ground_parameter <= 1.25",
+        ),
+        (
+            oteo_sagaseta(eta=1.26),
+            "ground_parameter",
+            "1.26",
+            "0.75 <= ground_parameter <= 1.25",
+        ),
+    ],
+)
+def test_outside_the_ranges_every_point_is_flagged(width, name, value, limit):
+    movement = at(trough(width), *POINTS)
+    assert list(movement.verdict) == ["outside"] * 3
+    (flag,) = movement.flags
+    assert flag.verdict == "outside"
+    assert flag.points == (0, 1, 2)
+    assert flag.reason.startswith(f"{name} = {value} is outside the range")
+    assert "Oteo et al. (2003)" in flag.reason
+    assert flag.limit == limit
+
+
+def test_both_out_of_range_and_below_the_crown_are_each_flagged():
+    movement = at(trough(oteo_sagaseta(eta=0.5, theta=0.5)), [5.0, 5.0], [10.0, 19.0])
+    assert list(movement.verdict) == ["outside", "outside"]
+    crown, eta, theta = movement.flags
+    assert crown.points == (1,)
+    assert eta.reason.startswith("ground_parameter")
+    assert theta.reason.startswith("depth_volume_ratio")
+    assert eta.points == theta.points == (0, 1)
+
+
+def test_no_range_is_checked_for_k():
+    source = trough(oteo(k=0.4))
+    assert any(
+        text.startswith("No validity range is checked for k")
+        for text in source.assumptions
+    )
+    assert not any(
+        "checked for k" in text for text in trough(oteo_sagaseta()).assumptions
+    )
+
+
+@pytest.mark.parametrize("make", [oteo, oteo_sagaseta])
+@pytest.mark.parametrize(("offset", "depth"), [(0.0, 20.0), (2.0, 18.0)])
+def test_inside_the_bore_raises(make, offset, depth):
+    with pytest.raises(ValueError, match="inside the bore"):
+        at(trough(make()), offset, depth)
+
+
+# Criterion 14: recorded
+
+
+TUNNEL_RECORDS = [entry.name for entry in tunnel().inputs]
+CONSTANTS = [
+    "depth_tolerance",
+    "critical_distance_sampling",
+    "critical_distance_tolerance",
+]
+
+
+@pytest.mark.parametrize(
+    ("make", "argument", "name", "judgment"),
+    [
+        (
+            gs.sources.oteo_trough_width,
+            "trough_width_parameter",
+            "Oteo et al. (2003), i0 = k z0",
+            0.55,
+        ),
+        (
+            gs.sources.oteo_sagaseta_trough_width,
+            "ground_parameter",
+            "Oteo et al. (2003), i0 after Sagaseta & Oteo (1974)",
+            1.1,
+        ),
+    ],
+)
+def test_inputs_are_recorded(make, argument, name, judgment):
+    width = make(
+        **{
+            argument: gs.Sourced(judgment, source="Basis of design"),
+            "depth_volume_ratio": 0.85,
+        }
+    )
+    source = trough(width)
+    names = [entry.name for entry in source.inputs]
+    assert names == [
+        *TUNNEL_RECORDS,
+        "volume_loss",
+        "trough_width",
+        argument,
+        "depth_volume_ratio",
+        *CONSTANTS,
+    ]
+    records = {entry.name: entry for entry in source.inputs}
+    assert records["trough_width"].value == name
+    assert records["trough_width"].given_as == "method"
+    for entry, value in ((argument, judgment), ("depth_volume_ratio", 0.85)):
+        assert records[entry].kind == "design judgment"
+        assert records[entry].value.m == value
+        assert str(records[entry].value.units) == "dimensionless"
+    assert records[argument].source == "Basis of design"
+
+
+def test_the_method_record_cites_oteo():
+    (method,) = trough(oteo()).method
+    assert "Oteo et al. (2003)" in method.source
+    assert "Fig. 13, p. 61" in method.source
+    assert "Taylor 1995, p. 125" in method.source
+    assert "the source gives none" in method.source
+    assert "S(o, z) = theta(z) (Q / i) exp(-r^2 / 2), r = o / i" in method.equations
+    assert "i0 = k z0" in method.equations
+    assert "i(z) = i0 (1 - 2 z / (2 z0 + D)) = i0 (z_i - z) / z_i" in (method.equations)
+    (method,) = trough(oteo_sagaseta()).method
+    assert "after Sagaseta & Oteo (1974)" in method.source
+    assert "Oteo et al. (2003)" in method.source
+    assert "Díez Rubio & Oteo Mazo (2014)" in method.source
+    assert "p. 61" in method.source
+    assert "i0 = eta D (0.52 z0 / D - 0.21)" in method.equations
+
+
+@pytest.mark.parametrize("make", [oteo, oteo_sagaseta])
+def test_the_assumptions(make):
+    assumptions = " ".join(trough(make()).assumptions)
+    for text in (
+        "developed for Madrid's ground",
+        "theta's choice isn't explained",
+        "a step at the surface",
+        "Fig. 13 as printed would scale the surface trough",
+        "sqrt(2 pi) where Oteo et al. (2003) print its rounded value 2.5",
+        "Horizontal movement is garisenda's: constant volume (Taylor 1995) "
+        "applied to Oteo et al. (2003)'s settlement at depth, which gives none.",
+        "Mair & Taylor 1997, p. 2362",
+        "theta V_L A below it",
+    ):
+        assert text in assumptions
+    if make is oteo_sagaseta:
+        assert "H_p <= 1-1.5 D" in assumptions
