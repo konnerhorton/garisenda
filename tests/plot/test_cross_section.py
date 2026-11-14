@@ -463,3 +463,83 @@ def test_a_building_check_leaves_rcparams(building_check):
 def test_a_building_profile_draws_the_ground_panels():
     _, axs = gs.plot.profile(building_profile())
     assert len(axs) == 4
+
+
+# Loganathan & Poulos, spec decision 11, criterion 14's figure: drawn at the
+# utility's depth to 3 i_w either side, with no inflection marks.
+
+LOGANATHAN_POULOS_WIDTH = 10.195534  # Eq. 9: 3 * 1.15 * (20/6)^0.9, in m.
+
+
+def loganathan_poulos(*, depth, start_offset=-20, end_offset=20):
+    """M1's tunnel with Loganathan & Poulos's field, a utility across it."""
+    tunnel = north_tunnel()
+    source = gs.sources.loganathan_poulos(
+        tunnel,
+        equivalent_ground_loss=1 * u.percent,
+        poisson_ratio=0.5,
+        limit_angle=45 * u.degree,
+    )
+    utility = gs.utilities.perpendicular_utility(
+        tunnel,
+        utility_id="W-1",
+        station=50,
+        start_offset=start_offset,
+        end_offset=end_offset,
+        depth=depth,
+        elevation_reference="axis",
+        diameter=0.3,
+    )
+    return gs.movement_profile(utility, source, spacing=5.0)
+
+
+def test_loganathan_poulos_drawn_at_depth_to_three_widths_with_no_marks():
+    _, (top, middle, section) = gs.plot.cross_section(loganathan_poulos(depth=10.0))
+    assert top.get_ylabel() == "Settlement at depth 10 m (mm)"
+    assert middle.get_ylabel() == "Horizontal at depth 10 m (mm)"
+    for ax, key in ((top, "vertical"), (middle, "horizontal")):
+        assert "inflection" not in gids(ax)
+        offset = np.asarray(line(ax, key).get_xdata())
+        reach = 3 * LOGANATHAN_POULOS_WIDTH
+        assert offset[0] == pytest.approx(-reach, abs=3 * 5e-7 + 1e-9)
+        assert offset[-1] == pytest.approx(reach, abs=3 * 5e-7 + 1e-9)
+    # Criterion 1 at z = 10 m: S(0) = 0.011781816 m; (S, u_n)(5) =
+    # (0.0094293153, -0.0027243009) m, in mm on the panels.
+    trough = line(top, "vertical")
+    assert trough.get_xdata()[200] == pytest.approx(0.0, abs=1e-12)
+    assert trough.get_ydata()[200] == pytest.approx(11.781816, abs=5e-7 + 1e-8)
+    stations = line(top, "stations:vertical")
+    at_five = np.isclose(stations.get_xdata(), 5.0, rtol=0, atol=1e-9)
+    assert stations.get_ydata()[at_five] == pytest.approx([9.4293153], abs=5e-8 + 1e-8)
+    across = line(middle, "stations:horizontal")
+    at_five = np.isclose(across.get_xdata(), 5.0, rtol=0, atol=1e-9)
+    assert across.get_ydata()[at_five] == pytest.approx([-2.7243009], abs=5e-8 + 1e-8)
+    assert "inflection" not in gids(section)
+
+
+def test_loganathan_poulos_beside_the_bore_draws_with_a_break():
+    result = loganathan_poulos(depth=20.0, start_offset=5, end_offset=20)
+    _, (top, middle, _) = gs.plot.cross_section(result)
+    for ax, key in ((top, "vertical"), (middle, "horizontal")):
+        assert "inflection" not in gids(ax)
+        trough = line(ax, key)
+        offset = np.asarray(trough.get_xdata())
+        drawn = np.asarray(trough.get_ydata())
+        inside = np.abs(offset) < 3.0
+        assert inside.any()
+        assert np.isnan(drawn[inside]).all()
+        assert np.isfinite(drawn[~inside]).all()
+        assert offset[-1] == pytest.approx(
+            3 * LOGANATHAN_POULOS_WIDTH, abs=3 * 5e-7 + 1e-9
+        )
+    assert top.get_ylabel() == "Settlement at depth 20 m (mm)"
+    # Criterion 1 at (5, 20): S = 0.0020500243 m.
+    stations = line(top, "stations:vertical")
+    at_five = np.isclose(stations.get_xdata(), 5.0, rtol=0, atol=1e-9)
+    assert stations.get_ydata()[at_five] == pytest.approx([2.0500243], abs=5e-8 + 1e-8)
+
+
+def test_loganathan_poulos_leaves_no_global_state():
+    before = dict(mpl.rcParams)
+    gs.plot.cross_section(loganathan_poulos(depth=20.0, start_offset=5, end_offset=20))
+    assert dict(mpl.rcParams) == before
