@@ -10,6 +10,7 @@ from decimal import Decimal
 
 import numpy as np
 import pytest
+from doubles import eight_functions
 
 import garisenda as gs
 
@@ -296,3 +297,122 @@ def test_at_an_angle_to_the_tunnel():
     np.testing.assert_allclose(
         movement.displacement[0, :2], horizontal * np.array(t.normal), rtol=1e-15
     )
+
+
+# Criterion 6: the feature length. The tunnel has azimuth 0, so the offset is x.
+
+
+@pytest.mark.parametrize(
+    ("depth", "length"), [(0.0, "10.195534"), (10.0, "10"), (16.0, "4")]
+)
+def test_feature_length_on_level_segments(depth, length):
+    field = source()
+    start, end = (-50.0, 3.0, depth), (50.0, 3.0, depth)
+    assert field.feature_length(start=start, end=end) == golden(length)
+    assert field.feature_length(start=end, end=start) == golden(length)
+
+
+def test_feature_length_on_a_segment_that_changes_depth():
+    field = source()
+    start, end = np.array([-10.0, -10.0, 4.0]), np.array([10.0, 10.0, 16.0])
+    s = np.linspace(0.0, 1.0, 1_000_001)[:, None]
+    points = start + s * (end - start)
+    least = float(np.min(np.hypot(points[:, 0], points[:, 2] - H)))
+    assert least < field.width
+    assert field.feature_length(start=start, end=end) == pytest.approx(
+        least, rel=0, abs=1e-9
+    )
+
+
+def test_feature_length_ends_at_the_nearer_end():
+    # The nearest point of the line is past the end, so the end counts.
+    field = source()
+    assert field.feature_length(
+        start=(-30.0, 0.0, 16.0), end=(-8.0, 0.0, 16.0)
+    ) == pytest.approx(math.hypot(8.0, 4.0), rel=1e-15)
+
+
+def test_feature_length_parallel_to_the_tunnel():
+    assert source().feature_length(
+        start=(5.0, -40.0, 16.0), end=(5.0, 40.0, 16.0)
+    ) == pytest.approx(math.hypot(5.0, 4.0), rel=1e-15)
+
+
+# Criterion 7: the trough's extent
+
+
+def test_trough_extent_on_a_level_segment():
+    extent = source().trough_extent(
+        start=(-50.0, 0.0, 5.0), end=(50.0, 0.0, 5.0), multiple=2.5
+    )
+    assert extent[0] == golden("24.511166")
+    assert extent[1] == golden("75.488834")
+
+
+def test_trough_extent_on_a_segment_that_changes_depth():
+    # The same offsets, +-2.5 i: distances along the longer segment scale by
+    # its length over its length in plan.
+    extent = source().trough_extent(
+        start=(-50.0, 0.0, 2.0), end=(50.0, 0.0, 12.0), multiple=2.5
+    )
+    scale = math.hypot(100.0, 10.0) / 100.0
+    assert extent[0] / scale == golden("24.511166")
+    assert extent[1] / scale == golden("75.488834")
+
+
+@pytest.mark.parametrize(("offset", "within"), [(10.0, True), (30.0, False)])
+def test_trough_extent_parallel_to_the_tunnel(offset, within):
+    extent = source().trough_extent(
+        start=(offset, -40.0, 5.0), end=(offset, 40.0, 8.0), multiple=2.5
+    )
+    if within:
+        assert extent == (0.0, pytest.approx(math.hypot(80.0, 3.0), rel=1e-15))
+    else:
+        assert extent is None
+
+
+def test_trough_extent_needs_a_positive_multiple():
+    with pytest.raises(ValueError, match="multiple"):
+        source().trough_extent(
+            start=(-50.0, 0.0, 5.0), end=(50.0, 0.0, 5.0), multiple=0
+        )
+
+
+# Criterion 8: critical distances
+
+SEGMENTS = {
+    "perpendicular at 10 m": ((-40.0, 0.0, 10.0), (40.0, 0.0, 10.0)),
+    "45 degrees at 10 m": ((-30.0, -30.0, 10.0), (30.0, 30.0, 10.0)),
+    "changing depth": ((-10.0, -10.0, 4.0), (10.0, 10.0, 16.0)),
+}
+
+
+@pytest.mark.parametrize("segment", sorted(SEGMENTS))
+def test_critical_distances_against_dense_sampling(segment):
+    field = source()
+    start, end = SEGMENTS[segment]
+    distances = field.critical_distances(start=start, end=end)
+    length = float(np.linalg.norm(np.subtract(end, start)))
+    dense = np.linspace(0.0, length, math.ceil(length / (field.width / 200)) + 1)
+    values, scales = eight_functions(field, dense, start, end)
+    band = 1e-10 * scales
+    sign = np.sign(values)
+    changes = (sign[:-1] != sign[1:]) & ~(
+        (np.abs(values[:-1]) < band) & (np.abs(values[1:]) < band)
+    )
+    left, _ = np.nonzero(changes)
+    assert left.size  # the test has something to check
+    for k in left:
+        between = (distances >= dense[k] - 1e-9) & (distances <= dense[k + 1] + 1e-9)
+        assert between.any(), f"a sign change at {dense[k]:.6g} m is missed"
+    # Each returned distance is a zero of one of the eight functions.
+    at_found, _ = eight_functions(field, distances, start, end)
+    assert np.all(np.min(np.abs(at_found) / scales, axis=1) < 1e-9)
+
+
+def test_critical_distances_over_the_axis():
+    # Settlement peaks and horizontal movement changes sign over the axis.
+    distances = source().critical_distances(
+        start=(-40.0, 0.0, 10.0), end=(40.0, 0.0, 10.0)
+    )
+    assert np.min(np.abs(distances - 40.0)) < 1e-9

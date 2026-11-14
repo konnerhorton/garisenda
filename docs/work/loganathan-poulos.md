@@ -272,8 +272,9 @@ a = 1.38/529 = 0.0026086957, b = 0.69/400 = 0.001725, κ = 1.
    (least distance 10 m), and 4 on a level segment at z = 16 (least distance 4 m); on the segment from (−10, −10, 4) to
    (10, 10, 16), the closed-form least distance, checked against dense sampling to 1e-9 m.
 7. **`trough_extent`:** with m = 2.5, on a perpendicular segment from o = −50 to 50 m at z = 5, the extent is
-   (24.511165, 75.488835) m from its start; on the same segment from depth 2 to 12 m it is the same (it doesn't need a
-   level segment); a segment parallel to the tunnel is all within or `None`.
+   (24.511166, 75.488834) m from its start (2.5 i_w = 25.488834; corrected in build step 3 from 24.511165 and
+   75.488835, which were mis-rounded); on the same segment from depth 2 to 12 m it ends at the same offsets, ±2.5 i_w
+   (it doesn't need a level segment); a segment parallel to the tunnel is all within or `None`.
 8. **Critical distances** on a level segment at z = 10 m perpendicular to the tunnel, at 45° to it, and on the segment
    from (−10, −10, 4) to (10, 10, 16): each is a zero of one of the eight functions to 1e-9 m, and none of the eight
    changes sign between neighboring critical distances on a dense sampling (h = i_w/200).

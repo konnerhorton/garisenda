@@ -5,7 +5,7 @@ import re
 
 import numpy as np
 import pytest
-from doubles import linear_width_double
+from doubles import eight_functions, linear_width_double
 from hypothesis import given
 from hypothesis import strategies as st
 
@@ -191,35 +191,6 @@ SUPERPOSITIONS = {
 START, END = np.array([-30.0, 50.0, 0.0]), np.array([60.0, 50.0, 0.0])
 
 
-def eight_functions(source, distance, start=START, end=END):
-    """d/ds, d2/ds2 of along, vertical, lateral and d3/ds3 of vertical, lateral.
-
-    Returned with each function's order, and the scales of decision 9.
-    """
-    start, end = np.asarray(start, dtype=float), np.asarray(end, dtype=float)
-    length = float(np.linalg.norm(end - start))
-    a = (end - start) / length
-    lateral = np.array([a[1], -a[0], 0.0]) / math.hypot(a[0], a[1])
-    vertical = np.cross(lateral, a)
-    e = np.stack([a, vertical, lateral])
-    points = start + distance[:, None] * a
-    m = source.evaluate(x=points[:, 0], y=points[:, 1], depth=points[:, 2])
-    orders = [
-        np.einsum("ei,nij,j->ne", e, m.gradient, a),
-        np.einsum("ei,nijk,j,k->ne", e, m.hessian, a, a),
-        np.einsum("ei,nijkl,j,k,l->ne", e, m.third_derivative, a, a, a),
-    ]
-    feature = source.feature_length(start=start, end=end)
-    displacement = np.max(np.linalg.norm(m.displacement, axis=1))
-    scales = [
-        max(np.max(np.abs(order)), displacement / feature**n)
-        for n, order in enumerate(orders, start=1)
-    ]
-    values = np.concatenate([orders[0], orders[1], orders[2][:, 1:]], axis=1)
-    order = np.array([0, 0, 0, 1, 1, 1, 2, 2])
-    return values, np.array(scales)[order]
-
-
 def test_case_b_includes_the_peaks_between_and_over_the_axes():
     source = SUPERPOSITIONS["B"]()
     distances = source.critical_distances(start=START, end=END)
@@ -231,8 +202,8 @@ def test_case_b_includes_the_peaks_between_and_over_the_axes():
     targets = np.array([30.36756261, 45.0, 59.632437])
     found = distances[np.argmin(np.abs(distances[:, None] - targets), axis=0)]
     length = float(np.linalg.norm(END - START))
-    _, scales = eight_functions(source, np.linspace(0.0, length, 2001))
-    values, _ = eight_functions(source, found)
+    _, scales = eight_functions(source, np.linspace(0.0, length, 2001), START, END)
+    values, _ = eight_functions(source, found, START, END)
     assert np.all(np.abs(values[:, 1]) < 1e-9 * scales[1])
     # A union of the troughs' own would put the peaks over the axes, at 30 and 60.
     assert np.min(np.abs(distances - 30.0)) > 0.3

@@ -3,6 +3,10 @@
 On ``pythonpath`` (pyproject.toml), so a test imports it as ``doubles``.
 """
 
+import math
+
+import numpy as np
+
 import garisenda as gs
 from garisenda._inputs import record
 
@@ -36,3 +40,34 @@ def linear_width_double(k):
         source="A test double.",
         assumptions=(),
     )
+
+
+def eight_functions(source, distance, start, end):
+    """d/ds, d2/ds2 of along, vertical, lateral and d3/ds3 of vertical, lateral.
+
+    Returned with each function's scale: the largest of its order over the
+    samples and directions, or the largest displacement over f^n for order n,
+    as `find_critical_distances` takes it.
+    """
+    start, end = np.asarray(start, dtype=float), np.asarray(end, dtype=float)
+    length = float(np.linalg.norm(end - start))
+    a = (end - start) / length
+    lateral = np.array([a[1], -a[0], 0.0]) / math.hypot(a[0], a[1])
+    vertical = np.cross(lateral, a)
+    e = np.stack([a, vertical, lateral])
+    points = start + distance[:, None] * a
+    m = source.evaluate(x=points[:, 0], y=points[:, 1], depth=points[:, 2])
+    orders = [
+        np.einsum("ei,nij,j->ne", e, m.gradient, a),
+        np.einsum("ei,nijk,j,k->ne", e, m.hessian, a, a),
+        np.einsum("ei,nijkl,j,k,l->ne", e, m.third_derivative, a, a, a),
+    ]
+    feature = source.feature_length(start=start, end=end)
+    displacement = np.max(np.linalg.norm(m.displacement, axis=1))
+    scales = [
+        max(np.max(np.abs(order)), displacement / feature**n)
+        for n, order in enumerate(orders, start=1)
+    ]
+    values = np.concatenate([orders[0], orders[1], orders[2][:, 1:]], axis=1)
+    order = np.array([0, 0, 0, 1, 1, 1, 2, 2])
+    return values, np.array(scales)[order]

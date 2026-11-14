@@ -8,9 +8,16 @@ import numpy as np
 import numpy.typing as npt
 
 from garisenda._inputs import InputRecord, judgments, preset_caveats, record
+from garisenda.sources._critical import find_critical_distances
 from garisenda.sources._movement import MethodRecord, Movement
 from garisenda.sources._section import SectionDerivatives, section_tensors
-from garisenda.sources._segment import check_outside_bore, read_points
+from garisenda.sources._segment import (
+    check_outside_bore,
+    offset_extent,
+    read_multiple,
+    read_points,
+    read_segment,
+)
 from garisenda.sources._tunnel import IdealizedTunnel
 
 DEPTH_TOLERANCE = 1e-3
@@ -416,6 +423,114 @@ class LoganathanPoulos:
         o = np.asarray(offset, dtype=np.float64)
         check_outside_bore(self.tunnel, o, depth_m)
         return self._movement(o, depth_m)
+
+    def critical_distances(
+        self, *, start: object, end: object
+    ) -> npt.NDArray[np.float64]:
+        """Return where the field's quantities peak or change sign on a segment.
+
+        Found by root-finding on the exact derivatives along the segment
+        (`find_critical_distances`), sampled at 1/8 of the feature length and
+        refined to 1e-9 m. There is no analytic set.
+
+        What this can miss: two zeros of one function closer together than
+        the sampling interval. The feature length is no more than the
+        segment's least distance from the tunnel's axis, over which the field
+        changes near the bore.
+
+        Parameters
+        ----------
+        start, end : array of three lengths
+            The segment's ends as (x, y, depth), in m if plain numbers.
+
+        Returns
+        -------
+        numpy.ndarray
+            The distances from `start` in m, sorted, within [0, L].
+
+        Raises
+        ------
+        ValueError
+            If the segment is bad or vertical, or a sample can't be evaluated
+            (inside the bore or above the surface), naming its distance along
+            the segment.
+        """
+        return find_critical_distances(
+            self,
+            start=start,
+            end=end,
+            sampling=CRITICAL_DISTANCE_SAMPLING,
+            tolerance=CRITICAL_DISTANCE_TOLERANCE,
+        )
+
+    def feature_length(self, *, start: object, end: object) -> float:
+        """Return the length in m over which the field changes on a segment.
+
+        The smaller of the trough width i and the segment's least distance
+        from the tunnel's axis in the cross-section, the least over the
+        segment of sqrt(o^2 + (z - H)^2). The offset o and depth z are linear
+        in distance s along it, so the least is at the s that minimizes that
+        quadratic, clamped to the segment. Near the bore the field changes
+        over that distance, not over i. It is at least R for a segment that
+        doesn't enter the bore.
+
+        Raises
+        ------
+        ValueError
+            If an end isn't three finite values, or the segment has zero length.
+        """
+        start_m, end_m, length = read_segment(start, end)
+        _, offsets = self.tunnel.station_offset(
+            x=np.array([start_m[0], end_m[0]]), y=np.array([start_m[1], end_m[1]])
+        )
+        o_start, o_end = (float(value) for value in np.atleast_1d(offsets))
+        z_start = float(start_m[2]) - self.tunnel.axis_depth
+        z_end = float(end_m[2]) - self.tunnel.axis_depth
+        # Per unit distance along the segment.
+        o_rate = (o_end - o_start) / length
+        z_rate = (z_end - z_start) / length
+        rate = o_rate**2 + z_rate**2
+        nearest = 0.0
+        if rate > 0:
+            nearest = min(
+                max(-(o_start * o_rate + z_start * z_rate) / rate, 0.0), length
+            )
+        distance = math.hypot(o_start + nearest * o_rate, z_start + nearest * z_rate)
+        return min(self.width, distance)
+
+    def trough_extent(
+        self, *, start: object, end: object, multiple: float
+    ) -> tuple[float, float] | None:
+        """Return where a segment is within m i of the tunnel's axis in plan.
+
+        i, the trough width, is the same at every depth, so the segment may
+        change depth. The offset o is linear in distance along a straight
+        segment, so the extent is the one interval where |o| <= m i, clipped
+        to [0, L]. A segment parallel to the tunnel is all within or all
+        beyond.
+
+        Parameters
+        ----------
+        start, end : array of three lengths
+            The segment's ends as (x, y, depth), in m if plain numbers.
+        multiple : float
+            m, the half-width of the extent in trough widths. Positive.
+
+        Returns
+        -------
+        tuple of two floats, or None
+            The distances from `start` in m where the extent begins and ends,
+            within [0, L], or None if no length of the segment is within it.
+
+        Raises
+        ------
+        ValueError
+            If an end isn't three finite values, the segment has zero length,
+            or `multiple` isn't positive and finite.
+        """
+        half_width = read_multiple(multiple) * self.width
+        start_m, end_m, length = read_segment(start, end)
+        return offset_extent(self.tunnel, start_m, end_m, length, half_width)
 
     def _movement(self, o: FloatArray, z: FloatArray) -> Movement:
         derivatives = self._section_derivatives(o, z)
