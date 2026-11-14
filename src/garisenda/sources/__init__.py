@@ -1,5 +1,9 @@
 """Sources of ground movement: each produces a movement field."""
 
+from garisenda.sources._loganathan_poulos import (
+    LoganathanPoulos,
+    loganathan_poulos,
+)
 from garisenda.sources._movement import Flag, MethodRecord, Movement, Source, Verdict
 from garisenda.sources._superposition import Superposition
 from garisenda.sources._transverse import (
@@ -21,6 +25,7 @@ from garisenda.sources._tunnel import IdealizedTunnel
 __all__ = [
     "Flag",
     "IdealizedTunnel",
+    "LoganathanPoulos",
     "MethodRecord",
     "Movement",
     "Source",
@@ -29,6 +34,7 @@ __all__ = [
     "TransverseTrough",
     "TroughWidth",
     "Verdict",
+    "loganathan_poulos",
     "mair_trough_width",
     "oteo_sagaseta_trough_width",
     "oteo_trough_width",
