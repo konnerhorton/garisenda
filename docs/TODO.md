@@ -26,7 +26,7 @@ Items to think through or research. Each item notes who owns it and the SPEC sec
 
 ### 3. Subsurface movements · You and Claude · SPEC §13 Q2
 - **To read:** Mair, Taylor & Bracegirdle (1993), *Géotechnique* 43(2), 315–320, the original of the clay method; check its equation and whether it states a validity limit other than the crown. If it does, it governs.
-- **Open:** a granular-specific method (SPEC §13 Q2); Oteo et al. (2003) serves meanwhile; New & Bowers (1994) for movements close to the tunnel, below the crown, where the trough is flagged.
+- **Open:** a granular-specific method (SPEC §13 Q2); Oteo et al. (2003) serves meanwhile; below the crown, where the Gaussian trough is flagged, Loganathan & Poulos (1998) give movements for clay, and New & Bowers (1994) is the candidate for granular ground.
 - **To read:** Mair & Taylor (1997) on why horizontal movement toward the axis may underestimate it near the trough's edge in sands; the below-the-surface guide states it without the reason.
 
 ### 4. Utility check definitions · You (supply) and Claude (verify) · SPEC §2.1, §7
@@ -111,7 +111,7 @@ From a whole-package review at `dc59a48` for whether an AI agent can use garisen
 ## Trough methods (2026-11-14)
 
 ### 31. Horizontal movement, across all methods · You and Claude · SPEC §3, §7, §10
-- **Why:** each method handles horizontal movement differently, and the checks depend on it (a continuous pipe's axial strain, a jointed pipe's pull-out, a building's horizontal strain). Today: the Gaussian trough derives it from constant volume (Taylor 1995), toward a point below the axis for Mair's width; Oteo (2003) gives none, so garisenda derives it from constant volume, which holds below the surface since θ is constant there (toward the invert; the step at the surface breaks it); Loganathan & Poulos (1998) give their own closed form (Eq. 12); Bracegirdle et al. (1996)'s Eq. 3, movement toward the axis, waits on #4; in sands, movement toward the axis may underestimate it near the trough's edge (#3).
+- **Why:** each method handles horizontal movement differently, and the checks depend on it (a continuous pipe's axial strain, a jointed pipe's pull-out, a building's horizontal strain). Today: the Gaussian trough derives it from constant volume (Taylor 1995), toward a point below the axis for Mair's width; Oteo (2003) gives none, so garisenda derives it from constant volume, which holds below the surface since θ is constant there (toward the invert; the step at the surface breaks it); Loganathan & Poulos (1998) give their own closed form (Eq. 12), used as published, from a field whose volume isn't constant (ν < 0.5, and a ground loss that decays away from the tunnel); Bracegirdle et al. (1996)'s Eq. 3, movement toward the axis, waits on #4; in sands, movement toward the axis may underestimate it near the trough's edge (#3).
 - **Open, for a unit of its own:** whether horizontal movement is a named method chosen separately from the vertical one (required, no default, SPEC §2.3), and which methods are offered; what a result and each check do when a source doesn't give it; whether a source with no horizontal movement can be combined with one that has it by superposition; how far the perpendicular-pipe bound (#10) holds for each.
 - **Trigger:** after the Oteo and Loganathan & Poulos units, before M5.
 
