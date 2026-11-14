@@ -3,6 +3,7 @@
 import math
 
 import numpy as np
+from doubles import linear_width_double
 from hypothesis import given
 from hypothesis import strategies as st
 
@@ -26,11 +27,19 @@ def tunnels(draw):
 
 @st.composite
 def widths(draw):
-    if draw(st.booleans()):
+    method = draw(st.sampled_from(["Mair", "Oteo", "Oteo-Sagaseta", "double"]))
+    if method == "Mair":
         return gs.sources.mair_trough_width()
-    return gs.sources.linear_trough_width(
-        trough_width_parameter=draw(st.floats(0.2, 1.0))
-    )
+    theta = draw(st.floats(0.8, 1.0))
+    if method == "Oteo":
+        return gs.sources.oteo_trough_width(
+            trough_width_parameter=draw(st.floats(0.2, 1.0)), depth_volume_ratio=theta
+        )
+    if method == "Oteo-Sagaseta":
+        return gs.sources.oteo_sagaseta_trough_width(
+            ground_parameter=draw(st.floats(0.75, 1.25)), depth_volume_ratio=theta
+        )
+    return linear_width_double(draw(st.floats(0.2, 1.0)))
 
 
 @st.composite
@@ -126,15 +135,27 @@ def test_volume_is_constant(source, station, offset, fraction):
     assert abs(float(np.trace(gradient))) <= 1e-12 * scale
 
 
-# AC 4: the linear method at the surface is M1, for any k
+# Oteo et al. (2003)'s settlement at the surface is the surface trough's, for
+# any k and theta (oteo-trough-width, criterion 3)
 
 
-@given(tunnels(), st.floats(0.2, 1.0), st.floats(0.1, 5.0), stations, offsets)
-def test_linear_at_the_surface_is_m1(tunnel, k, volume_loss, station, offset):
+@given(
+    tunnels(),
+    st.floats(0.2, 1.0),
+    st.floats(0.8, 1.0),
+    st.floats(0.1, 5.0),
+    stations,
+    offsets,
+)
+def test_oteo_settlement_at_the_surface_is_m1(
+    tunnel, k, theta, volume_loss, station, offset
+):
     mine = gs.sources.transverse_trough(
         tunnel,
         volume_loss=volume_loss * u.percent,
-        trough_width=gs.sources.linear_trough_width(trough_width_parameter=k),
+        trough_width=gs.sources.oteo_trough_width(
+            trough_width_parameter=k, depth_volume_ratio=theta
+        ),
     )
     theirs = gs.sources.transverse_surface_trough(
         tunnel, volume_loss=volume_loss * u.percent, trough_width_parameter=k
@@ -144,12 +165,16 @@ def test_linear_at_the_surface_is_m1(tunnel, k, volume_loss, station, offset):
     b = theirs.evaluate(x=x, y=y, depth=0.0)
     gradient_scale, hessian_scale, third_scale = scales(mine, 0.0)
     pairs = [
-        (a.displacement, b.displacement, gradient_scale * mine.width_at(0.0)),
-        (a.gradient[..., :2], b.gradient[..., :2], gradient_scale),
-        (a.hessian[..., :2, :2], b.hessian[..., :2, :2], hessian_scale),
         (
-            a.third_derivative[..., :2, :2, :2],
-            b.third_derivative[..., :2, :2, :2],
+            a.displacement[:, 2],
+            b.displacement[:, 2],
+            gradient_scale * mine.width_at(0.0),
+        ),
+        (a.gradient[:, 2, :2], b.gradient[:, 2, :2], gradient_scale),
+        (a.hessian[:, 2, :2, :2], b.hessian[:, 2, :2, :2], hessian_scale),
+        (
+            a.third_derivative[:, 2, :2, :2, :2],
+            b.third_derivative[:, 2, :2, :2, :2],
             third_scale,
         ),
     ]

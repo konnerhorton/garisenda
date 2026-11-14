@@ -23,6 +23,25 @@ Herbert, R. & Leach, G. (1990). Damage control procedures for distribution mains
 Mair, R. J., Taylor, R. N. & Bracegirdle, A. (1993). Subsurface settlement profiles above tunnels in clays. *Géotechnique* 43(2), 315–320.
 - 🔬 Not read: the reference as given in Taylor (1995) and Mair & Taylor (1997). Its method is cited from them (SPEC §2.1). TODO #3.
 
+## `oteo2003`
+Oteo Mazo, C., Rodríguez Ortiz, J. M. & Mendaña Saavedra, F. (2003). Sobre los sistemas y parámetros geotécnicos de diseño en la ampliación del metro de Madrid. *Revista de Obras Públicas* 3429, pp. 49–67. In Spanish.
+- Cited for: Fig. 13, p. 61, the trough at depth (V_s,z ≈ θ V_s,0; i_z = i₀ (1 − 2z/(2H + D)); δ_z,max = δ₀,max (2H + D)/(2H + D − 2z) θ; θ 0.8–1.0), with H drawn to the axis; p. 59, V_s ≈ 2.5 δ_max i, i/D = η (0.52 H/D − 0.21) after Sagaseta & Oteo (1974) with η 0.75–1.25, i = α H with α ≈ 0.5–0.6 from Madrid measurements, and V_s as a percentage of the excavated section.
+- The copy is a scan missing pp. 52, 56, 60 and 64. English notes: `../sources/translations/` (not in the repo).
+- Verified 2026-11-14 against the page images.
+
+## `diezrubio_oteo2014`
+Díez Rubio, F. & Oteo Mazo, C. S. (2014). Nuevo modelo Madrid para la estimación de asientos producidos en túneles ejecutados con tuneladoras EPB de gran diámetro. *Revista de Obras Públicas* 3557, pp. 55–68. In Spanish.
+- Cited for: p. 61, i/D = η (0.52 H/D − 0.21) after "Oteo y Sagaseta (1974)", H the axis depth, η from 0.75 (Quaternary) to 1.25 (*peñuelas* and gypsum); Fig. 10, p. 62, Oteo et al. (2003)'s Fig. 13 reprinted and credited to Oteo (2003).
+- Verified 2026-11-14 against the text layer.
+
+## `sagaseta_oteo1974`
+Sagaseta, C. & Oteo, C. (1974). Análisis de la subsidencia originada por la excavación de túneles. *1er Simposio Nacional de Túneles*, Vol. 1. As listed in Oteo et al. (2003)'s references.
+- 🔬 Not read: the width formula is cited from Oteo et al. (2003) and Díez Rubio & Oteo (2014), restatements by the method's own author (SPEC §2.1). TODO #33.
+
+## `oteo1999`
+Oteo, C., Arnaiz, M., Trabada, J. & Melis, M. (1999). The Madrid Model. A semiempirical method for subsidence estimating. *Proc. World Tunnel Congress '99*, Oslo, Vol. 1, pp. 163–170. As listed in Oteo et al. (2003)'s references.
+- 🔬 Not read, not cited for any equation. TODO #33.
+
 ## `mair_taylor1997`
 Mair, R. J. & Taylor, R. N. (1997). Theme lecture: Bored tunnelling in the urban environment. *Proc. 14th Int. Conf. on Soil Mechanics and Foundation Engineering*, Hamburg, pp. 2353–2385. Balkema.
 - Cited for: Eq. 7, i = K (z₀ − z), p. 2361; Eq. 8, K = (0.175 + 0.325 (1 − z/z₀))/(1 − z/z₀), after Mair et al. (1993), p. 2362; vectors toward a point 0.175 z₀/0.325 below the axis, giving 65 % of the horizontal movement toward the axis, p. 2362; horizontal movement in sands, p. 2362.

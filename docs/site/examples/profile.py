@@ -42,7 +42,7 @@ wall = gs.buildings.perpendicular_building(
 at_depth = gs.sources.transverse_trough(
     tunnel,
     volume_loss=1.5 * u.percent,
-    trough_width=gs.sources.linear_trough_width(trough_width_parameter=0.5),
+    trough_width=gs.sources.mair_trough_width(),
 )
 limits = gs.presets.preliminary_assessment_limits()
 check = gs.check_building(

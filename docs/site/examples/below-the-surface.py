@@ -37,19 +37,21 @@ fig, axs = gs.plot.profile(result)
 fig.savefig("below-the-surface-profile.png", dpi=100)
 
 
-# i = k (z0 - z) with your own k, your choice of width at depth.
-def linear(trough_width_parameter):
+# Oteo et al. (2003)'s width with your own k, i0 = k z0 at the surface,
+# narrowing to zero at the invert, and theta: the trough's volume below the
+# surface as a fraction of its volume at it.
+def oteo(trough_width_parameter):
     source = gs.sources.transverse_trough(
         tunnel,
         volume_loss=1.0 * u.percent,
-        trough_width=gs.sources.linear_trough_width(
-            trough_width_parameter=trough_width_parameter
+        trough_width=gs.sources.oteo_trough_width(
+            trough_width_parameter=trough_width_parameter, depth_volume_ratio=0.9
         ),
     )
     return gs.movement_profile(gas_main, source, spacing=1 * u.m)
 
 
-table = gs.sweep(linear, vary={"trough_width_parameter": [0.4, 0.5, 0.6]})
+table = gs.sweep(oteo, vary={"trough_width_parameter": [0.4, 0.5, 0.6]})
 columns = ["trough_width_parameter", "largest_settlement"]
 print(table[columns].to_string(index=False))
 print()

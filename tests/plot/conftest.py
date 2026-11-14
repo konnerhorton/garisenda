@@ -1,4 +1,5 @@
 import pytest
+from doubles import linear_width_double
 
 import garisenda as gs
 
@@ -65,7 +66,7 @@ def pipe_check(**limits):
     source = gs.sources.transverse_trough(
         tunnel_,
         volume_loss=1 * u.percent,
-        trough_width=gs.sources.linear_trough_width(trough_width_parameter=0.5),
+        trough_width=linear_width_double(0.5),
     )
     utility = gs.utilities.perpendicular_utility(
         tunnel_,
@@ -109,7 +110,7 @@ def jointed_check(**limits):
     source = gs.sources.transverse_trough(
         tunnel_,
         volume_loss=1 * u.percent,
-        trough_width=gs.sources.linear_trough_width(trough_width_parameter=0.5),
+        trough_width=linear_width_double(0.5),
     )
     utility = gs.utilities.perpendicular_utility(
         tunnel_,
@@ -163,7 +164,7 @@ def building_check_with(**changes):
     source = gs.sources.transverse_trough(
         tunnel_,
         volume_loss=changes.pop("volume_loss", 1.5 * u.percent),
-        trough_width=gs.sources.linear_trough_width(trough_width_parameter=0.5),
+        trough_width=linear_width_double(0.5),
     )
     wall = {
         "building_id": "W-1",

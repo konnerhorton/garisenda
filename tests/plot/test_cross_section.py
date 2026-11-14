@@ -2,6 +2,7 @@ import matplotlib as mpl
 import matplotlib.pyplot as plt
 import numpy as np
 import pytest
+from doubles import linear_width_double
 from matplotlib.patches import Circle, Rectangle
 
 import garisenda as gs
@@ -358,7 +359,7 @@ def building_profile():
     source = gs.sources.transverse_trough(
         tunnel,
         volume_loss=1 * gs.units.percent,
-        trough_width=gs.sources.linear_trough_width(trough_width_parameter=0.5),
+        trough_width=linear_width_double(0.5),
     )
     wall = gs.buildings.perpendicular_building(
         tunnel,

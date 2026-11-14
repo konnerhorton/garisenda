@@ -4,6 +4,7 @@ from dataclasses import dataclass, replace
 import numpy as np
 import pandas as pd
 import pytest
+from doubles import linear_width_double
 
 import garisenda as gs
 from garisenda._inputs import record_method
@@ -423,25 +424,49 @@ def at_depth(trough_width):
     return gs.movement_profile(utility, trough, spacing=2.5)
 
 
-def test_a_sweep_of_k_for_the_linear_method():
+def test_a_sweep_of_k_for_oteos_method():
     def run(trough_width_parameter):
         return at_depth(
-            gs.sources.linear_trough_width(
-                trough_width_parameter=trough_width_parameter
+            gs.sources.oteo_trough_width(
+                trough_width_parameter=trough_width_parameter,
+                depth_volume_ratio=0.9,
             )
         )
 
     table = gs.sweep(run, vary={"trough_width_parameter": [0.4, 0.5, 0.6]})
     assert list(table["error"]) == [None] * 3
     np.testing.assert_allclose(table["trough_width_parameter"], [0.4, 0.5, 0.6])
-    # S_max = Q / i at z = 10 m, i = 10 k, Q = 0.11279827 m^2 (M2 (b) spec).
+    # S_max = theta Q / i at z = 10 m, i = k z0 (z_i - z) / z_i with z0 = 20 m,
+    # z_i = 23 m, theta = 0.9 and Q = 0.11279827 m^2, by hand.
     np.testing.assert_allclose(
         table["largest_settlement"],
-        [2.81995675e-2, 2.25596545e-2, 1.87997117e-2],
+        [2.2451195e-2, 1.7960956e-2, 1.4967463e-2],
         rtol=REL,
     )
     fixed = {entry["name"]: entry for entry in table.attrs["fixed_inputs"]}
-    assert fixed["trough_width"]["magnitude"] == "linear"
+    assert fixed["trough_width"]["magnitude"] == "Oteo et al. (2003), i0 = k z0"
+    assert fixed["depth_volume_ratio"]["magnitude"] == 0.9
+
+
+def test_a_sweep_of_theta_for_oteos_method():
+    def run(depth_volume_ratio):
+        return at_depth(
+            gs.sources.oteo_trough_width(
+                trough_width_parameter=0.5, depth_volume_ratio=depth_volume_ratio
+            )
+        )
+
+    table = gs.sweep(run, vary={"depth_volume_ratio": [0.8, 0.9, 1.0]})
+    assert list(table["error"]) == [None] * 3
+    np.testing.assert_allclose(table["depth_volume_ratio"], [0.8, 0.9, 1.0])
+    # S_max = theta Q / i at z = 10 m, i = 5.6521739 m, by hand.
+    np.testing.assert_allclose(
+        table["largest_settlement"],
+        [1.5965294e-2, 1.7960956e-2, 1.9956617e-2],
+        rtol=REL,
+    )
+    fixed = {entry["name"]: entry for entry in table.attrs["fixed_inputs"]}
+    assert fixed["trough_width_parameter"]["magnitude"] == 0.5
 
 
 def test_a_sweep_that_switches_method_raises():
@@ -452,7 +477,7 @@ def test_a_sweep_that_switches_method_raises():
         width = (
             gs.sources.mair_trough_width()
             if volume_loss.m > 1.5
-            else gs.sources.linear_trough_width(trough_width_parameter=0.5)
+            else linear_width_double(0.5)
         )
         trough = gs.sources.transverse_trough(
             tunnel, volume_loss=volume_loss, trough_width=width
@@ -472,10 +497,10 @@ def test_a_sweep_that_switches_method_raises():
             spacing=2.5,
         )
 
-    # The method changes between runs, so its record does: linear, then Mair's.
+    # The method changes between runs, so its record does: the double, then Mair's.
     with pytest.raises(
         ValueError,
-        match=r"trough_width isn't in vary but changed.*\(linear in .*"
+        match=r"trough_width isn't in vary but changed.*\(test double: .* in .*"
         r"Mair et al\. \(1993\), clay in run 1",
     ):
         gs.sweep(run, vary={"volume_loss": [1, 2] * u.percent})
@@ -491,7 +516,7 @@ def pipe_check(volume_loss=1 * u.percent, depth=2.0, radius_limit=1000 * u.m):
     trough = gs.sources.transverse_trough(
         tunnel,
         volume_loss=volume_loss,
-        trough_width=gs.sources.linear_trough_width(trough_width_parameter=0.5),
+        trough_width=linear_width_double(0.5),
     )
     utility = gs.utilities.perpendicular_utility(
         tunnel,
@@ -586,7 +611,7 @@ def jointed_pipe_check(volume_loss=1 * u.percent):
     trough = gs.sources.transverse_trough(
         tunnel,
         volume_loss=volume_loss,
-        trough_width=gs.sources.linear_trough_width(trough_width_parameter=0.5),
+        trough_width=linear_width_double(0.5),
     )
     utility = gs.utilities.perpendicular_utility(
         tunnel,
@@ -648,7 +673,7 @@ def building_check(volume_loss=1 * u.percent):
     trough = gs.sources.transverse_trough(
         reference,
         volume_loss=volume_loss,
-        trough_width=gs.sources.linear_trough_width(trough_width_parameter=0.5),
+        trough_width=linear_width_double(0.5),
     )
     building = gs.buildings.perpendicular_building(
         reference,

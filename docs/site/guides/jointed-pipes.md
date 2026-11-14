@@ -23,7 +23,7 @@ Every check runs and is reported. The barrel's six are the [continuous pipe's](c
 
 A joint exists only at a spacing of one pipe length, so the joint checks have only a discrete value: `analytical` is NaN and `governed_by` is `"discrete"`.
 
-In the example the joints are far inside Table 2's limits, and the barrel fails in tension: the ground's 311 µε of axial strain is three times the grey iron limit of 100 µε. Bracegirdle et al. (1996) reduce axial strain by a factor that this greenfield check doesn't apply (see [the strain preset's caveat](../reference/presets.md#garisenda.presets.iron_strain_limits)).
+In the example the joints are far inside Table 2's limits, and the barrel fails in tension: the ground's 187 µε of axial strain is nearly twice the grey iron limit of 100 µε. Bracegirdle et al. (1996) reduce axial strain by a factor that this greenfield check doesn't apply (see [the strain preset's caveat](../reference/presets.md#garisenda.presets.iron_strain_limits)).
 
 ## The joints
 

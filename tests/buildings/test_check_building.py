@@ -7,6 +7,7 @@ from decimal import Decimal
 import numpy as np
 import pandas as pd
 import pytest
+from doubles import linear_width_double
 
 import garisenda as gs
 from garisenda._result import CHECK_COLUMNS, ZONE_COLUMNS
@@ -45,7 +46,7 @@ def trough_at_depth(volume_loss=1 * u.percent):
     return gs.sources.transverse_trough(
         tunnel(),
         volume_loss=volume_loss,
-        trough_width=gs.sources.linear_trough_width(trough_width_parameter=0.5),
+        trough_width=linear_width_double(0.5),
     )
 
 
@@ -871,7 +872,7 @@ def test_depth_at_and_beyond_the_limit(depth, ratio):
 def test_the_shallower_tunnel_governs_the_depth_limit():
     deep = tunnel(axis_depth=40.0)
     shallow = deep.parallel(offset=30.0, diameter=6.0, axis_depth=15.0)
-    width = gs.sources.linear_trough_width(trough_width_parameter=0.5)
+    width = linear_width_double(0.5)
     source = gs.superpose(
         deep=gs.sources.transverse_trough(
             deep, volume_loss=1 * u.percent, trough_width=width

@@ -4,6 +4,7 @@ import math
 
 import numpy as np
 import pytest
+from doubles import linear_width_double
 
 import garisenda as gs
 
@@ -35,7 +36,7 @@ def linear(tunnel_=None, k=0.5):
     return gs.sources.transverse_trough(
         tunnel_ or tunnel(),
         volume_loss=1 * u.percent,
-        trough_width=gs.sources.linear_trough_width(trough_width_parameter=k),
+        trough_width=linear_width_double(k),
     )
 
 
@@ -181,18 +182,6 @@ def surface(k=0.5, tunnel_=None):
 OFFSETS = [-25.0, -10.0, -3.3, 0.0, 4.1, 7.0, 10.0, 17.32, 30.0]
 
 
-@pytest.mark.parametrize("azimuth", AZIMUTHS)
-def test_linear_at_the_surface_is_m1(azimuth):
-    t = tunnel(azimuth=azimuth * u.degree)
-    mine, theirs = at(linear(t), OFFSETS, 0.0), at(surface(tunnel_=t), OFFSETS, 0.0)
-    np.testing.assert_allclose(
-        mine.displacement, theirs.displacement, rtol=1e-12, atol=1e-18
-    )
-    np.testing.assert_allclose(
-        mine.gradient[:, :, :2], theirs.gradient[:, :, :2], rtol=1e-12, atol=1e-18
-    )
-
-
 def test_mair_at_the_surface_is_m1_settlement_and_065_of_its_horizontal():
     mine, theirs = at(mair(), OFFSETS, 0.0), at(surface(), OFFSETS, 0.0)
     np.testing.assert_allclose(
@@ -239,13 +228,6 @@ def test_case_d_below_the_crown(make, width, settlement, horizontal):
     assert flag.points == (1,)
 
 
-def test_only_the_linear_flag_says_the_limit_is_garisendas():
-    mine = at(linear(), 5.0, 19.0).flags[0].reason
-    theirs = at(mair(), 5.0, 19.0).flags[0].reason
-    assert "applied to the linear method by garisenda" in mine
-    assert "garisenda" not in theirs
-
-
 @pytest.mark.parametrize("make", [mair, linear])
 def test_depth_derivatives_below_the_crown_are_exactly_zero(make):
     movement = at(
@@ -281,9 +263,10 @@ def test_trough_width_missing_raises_the_judgment_error():
 
 
 @pytest.mark.parametrize("value", [0.5, "mair", 0.5 * u.dimensionless])
-def test_trough_width_not_a_method_raises_naming_both(value):
+def test_trough_width_not_a_method_raises_naming_them(value):
     with pytest.raises(
-        TypeError, match=r"mair_trough_width\(\).*linear_trough_width\("
+        TypeError,
+        match=r"mair_trough_width\(\).*oteo_trough_width\(.*oteo_sagaseta_trough_width\(",
     ):
         gs.sources.transverse_trough(
             tunnel(), volume_loss=1 * u.percent, trough_width=value
@@ -332,23 +315,6 @@ def test_mair_records():
     assert "Mair & Taylor (1997)" in method.source
     assert any("clays" in text for text in source.assumptions)
     assert any("Constant volume" in text for text in source.assumptions)
-
-
-def test_linear_records():
-    source = linear(k=gs.Sourced(0.4, source="Basis of design"))
-    names = [entry.name for entry in source.inputs]
-    assert names == [
-        *TUNNEL_RECORDS,
-        "volume_loss",
-        "trough_width",
-        "trough_width_parameter",
-        *CONSTANTS,
-    ]
-    records = {entry.name: entry for entry in source.inputs}
-    assert records["trough_width"].value == "linear"
-    assert records["trough_width_parameter"].value.m == 0.4
-    assert records["trough_width_parameter"].source == "Basis of design"
-    assert any("their choice" in text for text in source.assumptions)
 
 
 def test_trough_width_keeps_its_source():

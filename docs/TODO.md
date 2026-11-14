@@ -26,7 +26,7 @@ Items to think through or research. Each item notes who owns it and the SPEC sec
 
 ### 3. Subsurface movements · You and Claude · SPEC §13 Q2
 - **To read:** Mair, Taylor & Bracegirdle (1993), *Géotechnique* 43(2), 315–320, the original of the clay method; check its equation and whether it states a validity limit other than the crown. If it does, it governs.
-- **Open:** a granular-specific method (SPEC §13 Q2), to replace the linear width (#28); New & Bowers (1994) for movements close to the tunnel, below the crown, where the trough is flagged.
+- **Open:** a granular-specific method (SPEC §13 Q2); Oteo et al. (2003) serves meanwhile; New & Bowers (1994) for movements close to the tunnel, below the crown, where the trough is flagged.
 - **To read:** Mair & Taylor (1997) on why horizontal movement toward the axis may underestimate it near the trough's edge in sands; the below-the-surface guide states it without the reason.
 
 ### 4. Utility check definitions · You (supply) and Claude (verify) · SPEC §2.1, §7
@@ -101,11 +101,6 @@ From a whole-package review at `dc59a48` for whether an AI agent can use garisen
 - **Decided direction:** every quantity needs an explicit unit; a plain number is refused, not read as SI. It isn't clear to a user which plain numbers count as unambiguous, so the current rule (SI where unambiguous, refused for percentages and angles) is hard to predict.
 - **Open, for a plan:** `garisenda._inputs.record()`'s `plain_number="read as SI"` path, every builder and source, the examples and most tests; whether vertex arrays (`Utility(vertices=...)`, `Building(vertices=...)`) and mappings such as `pipe_lengths` need units too; the error message that shows how to write each. Getting started says plain numbers are read as SI until then.
 
-### 28. Remove the linear trough width at depth · You and Claude · SPEC §3, §13 Q2
-- **Decided:** remove `gs.sources.linear_trough_width`; no source gives the width at depth it uses. Granular ground then has no method at depth until one is added (#3).
-- **To add instead:** Oteo's published method for the trough width at depth; search for other methods first.
-- **Touches:** SPEC §3 (the transverse trough at depth) and §5.2 (the crown limit applied to it by garisenda's choice), the below-the-surface guide (its linear method, the k sweep section), the sweep tests and examples that use it.
-
 ### 29. "Station" for a result's points · You · SPEC §8.5
 - A result's points along an asset are called stations (`values` rows, `at_stations`, `station_merge_tolerance`, "critical stations" in the figures), and so is distance along a tunnel. "Station" is correct for both, so this may stay; the docs now say "tunnel station" for the tunnel's and define a result's stations on the Conventions page.
 - **Open:** whether to rename the points (e.g. "points") before the API is stable.
@@ -113,3 +108,17 @@ From a whole-package review at `dc59a48` for whether an AI agent can use garisen
 ### 30. Math not rendered by the local server · Claude · SPEC §12.3
 - The getting-started page's display equation renders on GitHub Pages but not under `zensical serve`. Find why (the MathJax setup in `docs/site/javascripts/mathjax.js` and instant navigation's `document$` are the first suspects).
 
+## Trough methods (2026-11-14)
+
+### 31. Horizontal movement, across all methods · You and Claude · SPEC §3, §7, §10
+- **Why:** each method handles horizontal movement differently, and the checks depend on it (a continuous pipe's axial strain, a jointed pipe's pull-out, a building's horizontal strain). Today: the Gaussian trough derives it from constant volume (Taylor 1995), toward a point below the axis for Mair's width; Oteo (2003) gives none, so garisenda derives it from constant volume, which holds below the surface since θ is constant there (toward the invert; the step at the surface breaks it); Loganathan & Poulos (1998) give their own closed form (Eq. 12); Bracegirdle et al. (1996)'s Eq. 3, movement toward the axis, waits on #4; in sands, movement toward the axis may underestimate it near the trough's edge (#3).
+- **Open, for a unit of its own:** whether horizontal movement is a named method chosen separately from the vertical one (required, no default, SPEC §2.3), and which methods are offered; what a result and each check do when a source doesn't give it; whether a source with no horizontal movement can be combined with one that has it by superposition; how far the perpendicular-pipe bound (#10) holds for each.
+- **Trigger:** after the Oteo and Loganathan & Poulos units, before M5.
+
+### 32. Volume loss presets from Díez Rubio & Oteo (2014) · You · SPEC §4
+- Their §8 (pp. 65–66) gives the settlement volume of large-diameter EPB tunnels in Madrid as equations in H_P/D (the Tertiary cover above the crown over the diameter): a mean law and a stepped upper envelope, with H_P/D < 0.5 needing a special study. Equations, not a chart, so they could become named, cited volume loss presets.
+- **Trigger:** when presets for volume loss are designed.
+
+### 33. The originals of Oteo's method · You · SPEC §2.1
+- 🔬 **Sagaseta & Oteo (1974)**, "Análisis de la subsidencia originada por la excavación de túneles", 1er Simposio Nacional de Túneles, Vol. 1: the original of i/D = η (0.52 H/D − 0.21), cited through Oteo et al. (2003) and Díez Rubio & Oteo (2014). Not looked for yet.
+- 🔬 **Oteo, Arnaiz, Trabada & Melis (1999)**, "The Madrid Model. A semiempirical method for subsidence estimating", WTC '99 Oslo, Vol. 1, pp. 163–170. Not found free (2026-11-14). Not cited for any equation; it may say how θ is chosen.

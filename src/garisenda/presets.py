@@ -48,7 +48,7 @@ PULLOUT_CAVEAT = (
     "is smaller than that shortcut (for one trough, at most the maximum "
     "horizontal movement, and about a third of it for 4 m pipes 2 m deep "
     "over one tunnel with axis depth 20 m, diameter 6 m, volume loss 1 % and "
-    "a linear width with k = 0.5, so i = 9 m). Whether Table 2's pull-out "
+    "Mair et al. (1993)'s width, so i = 9.35 m). Whether Table 2's pull-out "
     "limits, from Attewell et al. (1986), were calibrated with the shortcut "
     "can't be checked: Attewell et al. "
     "hasn't been read, and Bracegirdle et al.'s horizontal movement (Eq. 3) "
@@ -187,7 +187,7 @@ def cast_iron_joint_limits(*, joint: str) -> JointLimits:
       smaller than that shortcut (for one trough, at most the maximum
       horizontal movement, and about a third of it for 4 m pipes 2 m
       deep over one tunnel with axis depth 20 m, diameter 6 m, volume loss
-      1 % and a linear width with k = 0.5, so i = 9 m). Whether Table 2's
+      1 % and Mair et al. (1993)'s width, so i = 9.35 m). Whether Table 2's
       pull-out limits were calibrated with the shortcut can't be checked.
     - The first row's "none" is read as zero: any rotation or opening fails.
 

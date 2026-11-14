@@ -5,6 +5,7 @@ import re
 
 import numpy as np
 import pytest
+from doubles import linear_width_double
 from hypothesis import given
 from hypothesis import strategies as st
 
@@ -267,7 +268,7 @@ def mair():
 
 
 def linear():
-    return subsurface(gs.sources.linear_trough_width(trough_width_parameter=0.5))
+    return subsurface(linear_width_double(0.5))
 
 
 # M2 (b), AC 7: segments that change depth, for the trough at depth. Over

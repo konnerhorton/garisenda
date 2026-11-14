@@ -17,7 +17,7 @@ from garisenda.sources._segment import (
     read_points,
     read_segment,
 )
-from garisenda.sources._trough_width import LINEAR_NAME, TroughWidth
+from garisenda.sources._trough_width import TroughWidth
 from garisenda.sources._tunnel import IdealizedTunnel
 
 DEPTH_TOLERANCE = 1e-3
@@ -31,16 +31,19 @@ LEVEL_TOLERANCE = 1e-9
 
 HOW = (
     "Write it as trough_width=gs.sources.mair_trough_width() (Mair et al. "
-    "(1993)'s method for clay) or "
-    "trough_width=gs.sources.linear_trough_width(trough_width_parameter=0.5) "
-    "(i = k (z0 - z) from your k)."
+    "(1993)'s method for clay), "
+    "trough_width=gs.sources.oteo_trough_width(trough_width_parameter=0.5, "
+    "depth_volume_ratio=0.9) (Oteo et al. (2003)'s, from your k) or "
+    "trough_width=gs.sources.oteo_sagaseta_trough_width(ground_parameter=1.0, "
+    "depth_volume_ratio=0.9) (Oteo et al. (2003)'s, the surface width after "
+    "Sagaseta & Oteo (1974))."
 )
 
 EQUATIONS = (
     "i(z) = c0 z0 + c1 (z0 - z)",
     "A = pi D^2 / 4",
     "Q = V_L A / sqrt(2 pi)",
-    "S(o, z) = (Q / i) exp(-r^2 / 2), r = o / i",
+    "S(o, z) = theta(z) (Q / i) exp(-r^2 / 2), r = o / i",
     "u_n(o, z) = -c1 r S",
 )
 
@@ -56,17 +59,18 @@ SOURCES = (
 ASSUMPTIONS = (
     "Steady state: the face has long passed.",
     "Transverse trough only: the longitudinal trough is not considered.",
-    "The settlement trough is Gaussian at every depth, with the same volume "
-    "V_L A per unit length.",
-    "Constant volume (undrained), which sets the horizontal movement.",
+    "The settlement trough is Gaussian at every depth, with the volume V_L A "
+    "per unit length at the surface and theta V_L A below it, theta the width "
+    "method's (1 for Mair et al. (1993)'s).",
+    "Constant volume (undrained) below the surface, where the trough's volume "
+    "doesn't change with depth, which sets the horizontal movement.",
     "Points below the tunnel crown get the trough at the crown, flagged.",
-    "No validity range is checked for k or volume loss: the sources aren't "
-    "verified yet.",
+    "No validity range is checked for volume loss: the sources aren't verified yet.",
 )
 
 BELOW_CROWN = (
     "Below the tunnel crown: the subsurface trough applies only above the crown "
-    "(Bracegirdle et al. 1996, p. 660{linear}). Values are the trough at crown "
+    "(Bracegirdle et al. 1996, p. 660{applied}). Values are the trough at crown "
     "level; movements beside and below the bore need another method or "
     "numerical analysis."
 )
@@ -114,41 +118,53 @@ def transverse_trough(
     """Return the steady-state transverse Gaussian trough at any depth.
 
     With o a point's offset from the tunnel axis in plan, z its depth, z0 the
-    axis depth, D the diameter and (c0, c1) the width method's coefficients:
+    axis depth, D the diameter and (c0, c1) the width method's coefficients,
+    resolved against the tunnel:
 
     - trough width: i(z) = c0 z0 + c1 (z0 - z), in m, with
-      (c0, c1) = (0.175, 0.325) for `mair_trough_width` and (0, k) for
-      `linear_trough_width`;
+      (c0, c1) = (0.175, 0.325) for `mair_trough_width`, and for
+      `oteo_trough_width` and `oteo_sagaseta_trough_width`
+      (c0, c1) = (i0 D / (2 z0 z_i), i0 / z_i), z_i = z0 + D/2 the invert's
+      depth and i0 the method's surface width, so that i reaches zero at the
+      invert;
     - tunnel area: A = pi D^2 / 4, and Q = V_L A / sqrt(2 pi), in m^2;
-    - settlement: S(o, z) = (Q / i) exp(-r^2 / 2), r = o / i, in m, so the
-      trough's volume per unit length is sqrt(2 pi) i S_max = V_L A at every
-      depth;
-    - horizontal movement toward the axis, along the right-hand normal n:
-      u_n = -c1 r S, in m. It is the only one that keeps the volume constant,
-      du_n/do + dS/dz = 0, and is zero over the axis. Its vectors meet the
-      centerline (c0 / c1) z0 below the axis: for Mair's method 0.175 z0 / 0.325
-      below it (Taylor 1995), which gives 65 % of the horizontal movement
-      toward the axis at the surface (Mair & Taylor 1997); for the linear
-      method the axis itself, u_n = -(o / (z0 - z)) S.
+    - settlement: S(o, z) = theta(z) (Q / i) exp(-r^2 / 2), r = o / i, in m,
+      with theta(z) = 1 within 1 mm of the surface and the width method's
+      theta below it (1 for Mair's), so the trough's volume per unit length
+      is V_L A at the surface and theta V_L A at every depth below it;
+    - horizontal movement along the right-hand normal n: u_n = -c1 r S, in m.
+      It is the only one that keeps the volume constant, du_n/do + dS/dz = 0,
+      and is zero over the axis. Its vectors meet the centerline (c0 / c1) z0
+      below the axis: for Mair's method 0.175 z0 / 0.325 below it (Taylor
+      1995), which gives 65 % of the horizontal movement toward the axis at
+      the surface (Mair & Taylor 1997); for Oteo's methods D/2 below it, the
+      invert, u_n = -(o / (z_i - z)) S. For Oteo's methods it is garisenda's
+      derivation: Oteo et al. (2003) give no horizontal movement.
 
-    At the surface the linear method is `transverse_surface_trough` with the
-    same k. Mair's has its settlement with k = 0.5 and 0.65 of its horizontal
-    movement, as the paper states.
+    At the surface, Mair's method has `transverse_surface_trough`'s
+    settlement with k = 0.5 and 0.65 of its horizontal movement, as the paper
+    states. `oteo_trough_width` has its settlement with the same k and
+    z0 / z_i of its horizontal movement. Just below the surface Oteo's
+    settlement and horizontal movement are theta times their values at it:
+    the step is garisenda's reading of the paper (see `oteo_trough_width`).
 
     Parameters
     ----------
     tunnel : IdealizedTunnel
         The tunnel.
     volume_loss : pint quantity
-        V_L, the trough volume per unit length as a fraction of the tunnel's
-        area. A design judgment with no default; a plain number is refused,
-        because 0.5 could be 0.5 % or 50 %. Must be more than 0 and less than
-        100 %.
+        V_L, the trough volume per unit length at the surface as a fraction
+        of the tunnel's area. A design judgment with no default; a plain
+        number is refused, because 0.5 could be 0.5 % or 50 %. Must be more
+        than 0 and less than 100 %.
     trough_width : TroughWidth
         How the width changes with depth: ``gs.sources.mair_trough_width()``
-        or ``gs.sources.linear_trough_width(trough_width_parameter=k)``. A
-        design judgment with no default, recorded by the method's
-        name.
+        for clay, or Oteo et al. (2003)'s
+        ``gs.sources.oteo_trough_width(trough_width_parameter=k,
+        depth_volume_ratio=theta)`` or
+        ``gs.sources.oteo_sagaseta_trough_width(ground_parameter=eta,
+        depth_volume_ratio=theta)``. A design judgment with no default,
+        recorded by the method's name.
 
     Returns
     -------
@@ -170,21 +186,23 @@ def transverse_trough(
     are ``"outside"`` and get the trough at the crown, with depth derivatives
     zero: "Equation 2 should only be applied when estimating ground movements
     above the level of the crown of the tunnel" (Bracegirdle et al. 1996,
-    p. 660). For the linear method garisenda applies the same limit. Points
-    inside the bore or above the surface raise. Mair et al. (1993)'s data
-    reach z/z0 of about 0.9, so near the crown of a tunnel with z0 < 5 D the
-    fit is extrapolated; no source states that as a limit, so it isn't
-    flagged.
+    p. 660). For Oteo's methods, which state no limit, garisenda applies the
+    same one. Points inside the bore or above the surface raise. A width
+    method's input outside its source's range (Oteo's theta and eta) makes
+    every point ``"outside"``, flagged. Mair et al. (1993)'s data reach z/z0
+    of about 0.9, so near the crown of a tunnel with z0 < 5 D the fit is
+    extrapolated; no source states that as a limit, so it isn't flagged.
 
     Sources: the Gaussian at depth, Mair & Taylor (1997), Theme lecture:
     Bored tunnelling in the urban environment, p. 2361; the width for clay,
     Mair & Taylor (1997), Eqs. 7-8, pp. 2361-2362, after Mair et al. (1993),
     with Taylor (1995), Eq. 5, p. 125 and Bracegirdle et al. (1996), Eq. 2,
-    p. 660 as the same equation in other forms; settlement at depth with the
-    volume V_L A, Bracegirdle et al. (1996), Eq. 1, p. 660; the point O and
-    constant volume, Taylor (1995), Tunnelling in soft ground in the UK,
-    p. 125, and Mair & Taylor (1997), p. 2362; the crown limit, Bracegirdle
-    et al. (1996), p. 660.
+    p. 660 as the same equation in other forms; Oteo's width and theta, Oteo
+    et al. (2003), Fig. 13, p. 61; settlement at depth with the volume V_L A,
+    Bracegirdle et al. (1996), Eq. 1, p. 660; the point O and constant
+    volume, Taylor (1995), Tunnelling in soft ground in the UK, p. 125, and
+    Mair & Taylor (1997), p. 2362; the crown limit, Bracegirdle et al.
+    (1996), p. 660.
     """
     ratio, volume_record = record(
         "volume_loss",
@@ -225,6 +243,9 @@ def transverse_trough(
         tunnel=tunnel,
         volume_loss=ratio,
         trough_width=width,
+        width_coefficients=width.coefficients(
+            axis_depth=tunnel.axis_depth, diameter=tunnel.diameter
+        ),
         volume_factor=ratio * area / math.sqrt(2 * math.pi),
         depth_tolerance=DEPTH_TOLERANCE,
         inputs=(
@@ -259,6 +280,8 @@ class TransverseTrough:
         V_L, as a fraction.
     trough_width : TroughWidth
         The width method.
+    width_coefficients : tuple of two floats
+        (c0, c1), dimensionless, the width method resolved against the tunnel.
     volume_factor : float
         Q = V_L A / sqrt(2 pi), in m^2.
     depth_tolerance : float
@@ -274,6 +297,7 @@ class TransverseTrough:
     tunnel: IdealizedTunnel
     volume_loss: float
     trough_width: TroughWidth
+    width_coefficients: tuple[float, float]
     volume_factor: float
     depth_tolerance: float
     inputs: tuple[InputRecord, ...]
@@ -288,7 +312,9 @@ class TransverseTrough:
     def width_at(self, depth: float | FloatArray) -> float | FloatArray:
         """Return i in m at a depth, with depth capped at the crown."""
         capped = np.minimum(depth, self.crown_depth)
-        width = self.trough_width.at(depth=capped, axis_depth=self.tunnel.axis_depth)
+        c0, c1 = self.width_coefficients
+        z0 = self.tunnel.axis_depth
+        width: float | FloatArray = c0 * z0 + c1 * (z0 - capped)
         return float(width) if np.ndim(width) == 0 else width
 
     def evaluate(self, *, x: object, y: object, depth: object) -> Movement:
@@ -297,8 +323,9 @@ class TransverseTrough:
         With g = (n_x, n_y, 0) the gradient of the offset o and e_z that of
         the depth z, every derivative of the displacement is assembled from
 
-        - d^(a+b) S / do^a dz^b = (Q c1^b / i^(1+a+b)) P_ab(r) exp(-r^2/2)
-        - d^(a+b) u_n / do^a dz^b = (Q c1^(b+1) / i^(1+a+b)) R_ab(r) exp(-r^2/2)
+        - d^(a+b) S / do^a dz^b = theta (Q c1^b / i^(1+a+b)) P_ab(r) exp(-r^2/2)
+        - d^(a+b) u_n / do^a dz^b = theta (Q c1^(b+1) / i^(1+a+b)) R_ab(r)
+          exp(-r^2/2)
 
         with r = o / i and polynomials P_ab and R_ab in r, derived here by
         differentiating S(o, z) and u_n(o, z) (not from a published source),
@@ -322,7 +349,8 @@ class TransverseTrough:
             third derivative, a verdict per point and the flags. A point deeper
             than the crown plus 1 mm, outside the bore, gets the trough at the
             crown, with every derivative with respect to depth exactly zero,
-            and is flagged ``"outside"``.
+            and is flagged ``"outside"``. A width method's input outside its
+            range makes every point ``"outside"``, flagged.
 
         Raises
         ------
@@ -445,13 +473,14 @@ class TransverseTrough:
         crown = self.crown_depth
         deep = depth > crown + self.depth_tolerance
         z = np.where(deep, crown, depth)
-        width = self.trough_width
-        i = np.asarray(
-            width.at(depth=z, axis_depth=self.tunnel.axis_depth), dtype=np.float64
-        )
-        c1 = width.rate
+        c0, c1 = self.width_coefficients
+        z0 = self.tunnel.axis_depth
+        i = np.asarray(c0 * z0 + c1 * (z0 - z), dtype=np.float64)
         r = o / i
-        gauss = self.volume_factor * np.exp(-(r**2) / 2)
+        width = self.trough_width
+        # theta: the volume below the surface is theta V_L A; at it, V_L A.
+        theta = np.where(depth <= self.depth_tolerance, 1.0, width.depth_volume_ratio)
+        gauss = theta * self.volume_factor * np.exp(-(r**2) / 2)
 
         # (d S, d u_n) / do^a dz^b at each point, for every a + b <= 3.
         derivatives: dict[tuple[int, int], tuple[FloatArray, FloatArray]] = {}
@@ -497,17 +526,24 @@ class TransverseTrough:
         verdict = np.where(deep, "outside", "within")
         flags: tuple[Flag, ...] = ()
         if deep_points:
-            linear = (
-                "; applied to the linear method by garisenda"
-                if width.name == LINEAR_NAME
+            applied = (
+                f"; applied to the width method {width.name!r} by garisenda"
+                if width.crown_limit_by_garisenda
                 else ""
             )
             flags = (
                 Flag(
                     "outside",
-                    BELOW_CROWN.format(linear=linear),
+                    BELOW_CROWN.format(applied=applied),
                     f"depth at most z0 - D/2 = {crown:.6g} m (the crown)",
                     deep_points,
                 ),
+            )
+        if width.range_flags:
+            every = tuple(range(len(o)))
+            verdict = np.full(len(o), "outside")
+            flags += tuple(
+                Flag("outside", reason, limit, every)
+                for reason, limit in width.range_flags
             )
         return Movement(tensor(0), tensor(1), tensor(2), tensor(3), verdict, flags)

@@ -3,6 +3,7 @@
 import math
 
 import pytest
+from doubles import linear_width_double
 
 import garisenda as gs
 
@@ -28,7 +29,7 @@ def at_depth():
     return gs.sources.transverse_trough(
         tunnel(),
         volume_loss=1 * u.percent,
-        trough_width=gs.sources.linear_trough_width(trough_width_parameter=0.5),
+        trough_width=linear_width_double(0.5),
     )
 
 
@@ -124,7 +125,7 @@ def test_superposition_names_the_source_of_an_error():
         south=gs.sources.transverse_trough(
             south,
             volume_loss=1 * u.percent,
-            trough_width=gs.sources.linear_trough_width(trough_width_parameter=0.5),
+            trough_width=linear_width_double(0.5),
         ),
     )
     with pytest.raises(ValueError, match=r"^south: The trough's extent"):

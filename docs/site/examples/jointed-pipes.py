@@ -11,7 +11,7 @@ tunnel = gs.sources.IdealizedTunnel(
 trough = gs.sources.transverse_trough(
     tunnel,
     volume_loss=1.0 * u.percent,
-    trough_width=gs.sources.linear_trough_width(trough_width_parameter=0.5),
+    trough_width=gs.sources.mair_trough_width(),
 )
 main = gs.utilities.perpendicular_utility(
     tunnel,
