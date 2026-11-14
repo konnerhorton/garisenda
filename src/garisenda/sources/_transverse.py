@@ -69,8 +69,9 @@ def transverse_surface_trough(
 
     This is the movement at the ground surface (z = 0) only. For a buried
     utility, use `gs.sources.transverse_trough`, which gives the trough at its
-    depth, and at z = 0 gives this same trough with
-    `gs.sources.linear_trough_width` and the same k.
+    depth. At z = 0, its settlement with `gs.sources.oteo_trough_width` is
+    this trough's with the same k; its horizontal movement isn't, since it
+    points at the invert, not the axis.
 
     With o the offset of a point from the tunnel axis in plan, z0 the axis depth
     and D the diameter:

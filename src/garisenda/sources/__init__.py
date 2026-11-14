@@ -12,7 +12,6 @@ from garisenda.sources._transverse_trough import (
 )
 from garisenda.sources._trough_width import (
     TroughWidth,
-    linear_trough_width,
     mair_trough_width,
     oteo_sagaseta_trough_width,
     oteo_trough_width,
@@ -30,7 +29,6 @@ __all__ = [
     "TransverseTrough",
     "TroughWidth",
     "Verdict",
-    "linear_trough_width",
     "mair_trough_width",
     "oteo_sagaseta_trough_width",
     "oteo_trough_width",

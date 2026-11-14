@@ -12,7 +12,6 @@ from garisenda._inputs import InputRecord, judgments, record
 FloatArray = npt.NDArray[np.float64]
 
 MAIR_NAME = "Mair et al. (1993), clay"
-LINEAR_NAME = "linear"
 
 MAIR_SOURCE = (
     "Mair & Taylor (1997), Theme lecture: Bored tunnelling in the urban "
@@ -20,26 +19,13 @@ MAIR_SOURCE = (
     "equation as Taylor (1995), Eq. 5, p. 125 and Bracegirdle et al. (1996), "
     "Eq. 2, p. 660. Crown limit: Bracegirdle et al. (1996), p. 660."
 )
-LINEAR_SOURCE = (
-    "The caller's choice: no source gives this width at depth. The crown limit "
-    "of Bracegirdle et al. (1996), p. 660 is applied to it by garisenda."
-)
-
 MAIR_EQUATIONS = (
     "K(z) = (0.175 + 0.325 (1 - z/z0)) / (1 - z/z0)",
     "i(z) = K(z) (z0 - z) = 0.175 z0 + 0.325 (z0 - z)",
 )
-LINEAR_EQUATIONS = ("i(z) = k (z0 - z)",)
-
 MAIR_ASSUMPTIONS = (
     "Mair et al. (1993)'s fit is to tunnels in clays (London Clay, soft clay, "
     "centrifuge tests); garisenda can't check the ground.",
-)
-LINEAR_ASSUMPTIONS = (
-    "i = k (z0 - z) with the caller's k, their choice: no source gives this "
-    "width at depth. With constant volume, movement is toward the axis; in "
-    "sands this may underestimate horizontal movement near the edge of the "
-    "trough (Mair & Taylor 1997, p. 2362).",
 )
 
 
@@ -47,8 +33,9 @@ LINEAR_ASSUMPTIONS = (
 class TroughWidth:
     """A method for the transverse trough's width at depth.
 
-    Made by the width methods (`mair_trough_width` and the others), not
-    directly. Every method gives a width linear in depth,
+    Made by the width methods, `mair_trough_width`, `oteo_trough_width` and
+    `oteo_sagaseta_trough_width`, not directly. Every method gives a width
+    linear in depth,
     i(z) = c0 z0 + c1 (z0 - z), with z the depth and z0 the tunnel's axis
     depth; the coefficients (c0, c1) may depend on the tunnel, so the method
     resolves them against its axis depth and diameter.
@@ -188,68 +175,6 @@ def mair_trough_width() -> TroughWidth:
 def _mair_coefficients(axis_depth: float, diameter: float) -> tuple[float, float]:
     """Mair et al. (1993)'s (c0, c1), the same for every tunnel."""
     return 0.175, 0.325
-
-
-@judgments(
-    trough_width_parameter="k sets the trough width i = k (z0 - z) and depends "
-    "on the ground. Pass it as a number, e.g. trough_width_parameter=0.5.",
-)
-def linear_trough_width(*, trough_width_parameter: object) -> TroughWidth:
-    """Return a trough width linear in depth from the caller's k.
-
-    With z the depth and z0 the axis depth: i(z) = k (z0 - z), in m. At the
-    surface it is k z0, the width of `transverse_surface_trough` with the
-    same k; it reaches zero at the axis.
-
-    Parameters
-    ----------
-    trough_width_parameter : float
-        k, dimensionless. A design judgment with no default, recorded as the
-        caller's choice: no source gives this width at depth. Must be positive
-        and finite.
-
-    Returns
-    -------
-    TroughWidth
-        Named ``"linear"``, with c0 = 0 and c1 = k, and the
-        ``trough_width_parameter`` input record.
-
-    Raises
-    ------
-    TypeError
-        If `trough_width_parameter` is missing.
-    ValueError
-        If it isn't positive and finite.
-
-    Notes
-    -----
-    Validity: only above the tunnel crown, the limit Bracegirdle et al.
-    (1996), p. 660 give for Mair et al. (1993)'s width, applied to this method
-    by garisenda; the trough flags deeper points. No range is checked for k.
-
-    Source: the caller's choice; no source gives this width at depth.
-    """
-    k, k_record = record(
-        "trough_width_parameter",
-        trough_width_parameter,
-        kind="design judgment",
-        unit="dimensionless",
-        plain_number="read as SI",
-    )
-    k = float(k)
-    if not (math.isfinite(k) and k > 0):
-        raise ValueError(f"trough_width_parameter must be positive, not {k}.")
-    return TroughWidth(
-        name=LINEAR_NAME,
-        resolve=lambda axis_depth, diameter: (0.0, k),
-        depth_volume_ratio=1.0,
-        range_flags=(),
-        crown_limit_by_garisenda=True,
-        inputs=(k_record,),
-        equations=LINEAR_EQUATIONS,
-        source=LINEAR_SOURCE,
-        assumptions=LINEAR_ASSUMPTIONS,
-    )
 
 
 OTEO_NAME = "Oteo et al. (2003), i0 = k z0"

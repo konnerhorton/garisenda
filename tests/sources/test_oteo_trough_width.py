@@ -7,6 +7,7 @@ from Fig. 13 as printed, on a tunnel with z0 = 20 m, D = 6 m, V_L = 1 %.
 import dataclasses
 import math
 from decimal import Decimal
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -794,3 +795,23 @@ def test_the_checks_work(name, geometry, make):
     assert dict(mpl.rcParams) == before
     assert all(any(line.get_gid() for line in ax.get_lines()) for ax in np.ravel(axs))
     plt.close(fig)
+
+
+# Criterion 16: the linear width is removed
+
+ROOT = Path(__file__).resolve().parents[2]
+REMOVED = "linear" + "_trough_width"  # split, so this file doesn't name it
+
+
+def test_the_linear_width_is_removed():
+    assert not hasattr(gs.sources, REMOVED)
+    assert REMOVED not in gs.sources.__all__
+    named = [
+        str(path.relative_to(ROOT))
+        for folder in ("src", "docs/site", "tests")
+        for path in (ROOT / folder).rglob("*")
+        if path.is_file()
+        and path.suffix in {".py", ".md", ".txt", ".toml", ".yml"}
+        and REMOVED in path.read_text(encoding="utf-8")
+    ]
+    assert named == []
