@@ -102,3 +102,184 @@ one. Granular ground then has a method at depth again (SPEC §13 Q2).
   as an assumption.
 - **Volume loss.** Oteo's V_s is the surface settlement volume, the same quantity as garisenda's V_L A. To be confirmed
   when the equations are written out.
+
+## Spec
+
+### Changes
+- **`gs.sources` (`_trough_width.py`):** two new width methods, `oteo_trough_width` and `oteo_sagaseta_trough_width`
+  (decision 1); `linear_trough_width` and its name, source and assumption constants are removed. `TroughWidth` is
+  resolved against the tunnel's axis depth and diameter, and carries θ (decision 2).
+- **`gs.sources.transverse_trough`:** settlement scaled by θ below the surface (decision 3); horizontal movement from
+  constant volume for Oteo's methods too, as garisenda's derivation (decision 4); the crown limit applied to Oteo's
+  methods by garisenda (decision 6); range flags for θ and η (decision 6). Its `HOW` text, docstring, equations, sources
+  and assumptions name Mair's and Oteo's methods. Nothing downstream of the source changes.
+- **SPEC §3:** the transverse trough at depth lists Mair's and Oteo's methods, the width as i(z) = c₀ z₀ + c₁ (z₀ − z)
+  with (c₀, c₁) resolved from the tunnel, the volume θ V_L A below the surface, and horizontal movement from constant
+  volume, derived by garisenda for Oteo's methods. **§2.5:** the crown limit is applied to Oteo's methods, not the
+  linear one. **§13 Q2:** Oteo's method is the method at depth for granular ground until a granular-specific one is
+  read; the question stays open.
+- **`docs/TODO.md`:** #28 deleted (closed into SPEC §3). #3's "Open" drops "to replace the linear width (#28)". #31's
+  "Today" says Oteo's horizontal movement is garisenda's constant-volume derivation (decision 4), which the paper
+  doesn't give, in place of "reports it as not given and flags it". New item #32: Díez Rubio & Oteo (2014)'s volume law
+  as a volume loss preset, trigger "when presets for volume loss are designed". New item #33, 🔬: Sagaseta & Oteo
+  (1974) and Oteo et al. (1999). All made in the spec commit.
+- **`docs/reference/sources.md`:** `oteo2003` and `diezrubio_oteo2014`, verified 2026-11-14; `sagaseta_oteo1974` and
+  `oteo1999` 🔬.
+- **Docs site:** the below-the-surface guide replaces the linear method with Oteo's, and its k sweep sweeps
+  `oteo_trough_width`'s k; the reference page lists the new functions; every example using `linear_trough_width` moves
+  to Mair's or Oteo's method.
+- **Tests:** every use of `linear_trough_width` moves to `oteo_trough_width` (with θ = 1 where a test relied on constant
+  volume at the surface) or to Mair's method. The linear method's identity with `transverse_surface_trough` is replaced
+  by criterion 3.
+- **`CHANGELOG.md`, Unreleased:** Added, the two Oteo methods; Removed, `linear_trough_width`; Changed, `TroughWidth`'s
+  attributes.
+
+### Decisions
+1. **Two functions, one per surface width** (intent decision 3), both required keyword-only judgments, no defaults:
+   - `gs.sources.oteo_trough_width(*, trough_width_parameter, depth_volume_ratio)`: i₀ = k z₀, Oteo et al. (2003)'s
+     alternative i = α H (p. 59), with the caller's k. Named `trough_width_parameter` as in `transverse_surface_trough`,
+     so a k sweep reads the same; the docstring says it is Oteo's α and quotes the paper's 0.5–0.6 from Madrid
+     measurements.
+   - `gs.sources.oteo_sagaseta_trough_width(*, ground_parameter, depth_volume_ratio)`: i₀ = η D (0.52 z₀/D − 0.21),
+     after Sagaseta & Oteo (1974), cited from Oteo et al. (2003, p. 59) and Díez Rubio & Oteo (2014, p. 61).
+   - k and η are plain numbers read as ratios, or dimensionless quantities, positive and finite, as k is today. θ
+     (`depth_volume_ratio`) the same: the paper gives it as a plain ratio (0.8–1.0), never in percent, so a plain number
+     isn't ambiguous as volume loss is. A value of θ given in percent by mistake (90) is outside its range and flagged
+     (decision 6), not silently used.
+   - Recorded names: `"Oteo et al. (2003), i0 = k z0"` and `"Oteo et al. (2003), i0 after Sagaseta & Oteo (1974)"`.
+   - The names `oteo_sagaseta_trough_width`, `ground_parameter` and `depth_volume_ratio` agreed 2026-11-14. Rejected: one
+     function with mutually exclusive `trough_width_parameter=` or `ground_parameter=` (a judgment that is required only
+     sometimes, which `@judgments` can't state).
+2. **`TroughWidth` is resolved against the tunnel.** Every method's width is linear in depth, so the trough keeps i(z) =
+   c₀ z₀ + c₁ (z₀ − z) and its derivative tables; only (c₀, c₁) now depend on the tunnel. `TroughWidth` gets
+   `coefficients(*, axis_depth, diameter) -> (c0, c1)` and `at(*, depth, axis_depth, diameter)`, in place of the
+   `surface_coefficient` and `rate` attributes, and an attribute `depth_volume_ratio` (θ; 1 for Mair's).
+   `transverse_trough` resolves (c₀, c₁) once, when it is built. For Oteo, with z_i = z₀ + D/2 the invert's depth:
+   - i(z) = i₀ (1 − 2z/(2z₀ + D)) = i₀ (z_i − z)/z_i (2003, Fig. 13, H = z₀);
+   - so c₁ = i₀/z_i and c₀ = i₀ D/(2 z₀ z_i). For Mair's, (0.175, 0.325) as now.
+3. **θ below the surface, as a step at the surface** (settles the intent's first 🟡). With Q = V_L A/√(2π): S(o, z) =
+   θ(z) (Q/i) exp(−r²/2), r = o/i, with θ(z) = 1 for z ≤ 1 mm (the trough's depth tolerance, within which a point is at
+   the surface) and the caller's θ deeper. So the volume is V_L A at the surface and θ V_L A below it, and the depth
+   derivatives are those of today's trough times θ(z); at a surface point every value and derivative is the θ = 1
+   field's.
+   - This is Fig. 13 as printed for z > 0, since δ_z,max = δ₀,max (2H + D)/(2H + D − 2z) θ = θ δ₀,max i₀/i_z, and intent
+     decision 4 at z = 0. The docstring states both, and that the step is garisenda's reading. Rejected: a variation of
+     θ with depth, which no source gives.
+   - **Volume loss is the surface volume** (settles the intent's last 🟡): Oteo's V_s,0 is the settlement volume per unit
+     length as a percentage of the excavated area (2003, p. 59; 2014, p. 61), which is garisenda's V_L A.
+   - **√(2π), not 2.5:** V_s,0 = 2.5 i₀ δ₀,max is printed with √(2π) rounded. garisenda uses √(2π), as in every Gaussian
+     trough, so the surface trough is the same function for every method; the docstring says so.
+4. **Horizontal movement from constant volume, as for Mair's method** (user, 2026-11-14; replaces intent decision 5,
+   which reported it as not given, so that the checks that need it still work).
+   - Below the surface θ is constant, so the trough is today's trough scaled by θ and its volume, θ V_L A, is the same
+     at every depth z > 0. Taylor (1995)'s constant-volume field applies unchanged: u_n = −c₁ r S, with S carrying θ,
+     the only field with du_n/do + dS/dz = 0 that is zero over the axis. Intent decision 5's concern, that constant
+     volume fails for θ < 1, holds only across the step at the surface.
+   - With Oteo's coefficients, c₁ r = o/(z_i − z), so u_n = −o S/(z_i − z): the vectors point at the invert, (c₀/c₁) z₀
+     = D/2 below the axis, where Fig. 13's lines from i₀ to the invert meet.
+   - **It is garisenda's derivation, not Oteo's:** the paper gives no horizontal movement. The docstring and the method
+     record say so, citing Taylor (1995), p. 125 for constant volume, and an assumption reads: "Horizontal movement is
+     garisenda's: constant volume (Taylor 1995) applied to Oteo et al. (2003)'s settlement at depth, which gives none."
+     The existing caveat goes with it: in sands, movement toward a point on the centerline may underestimate horizontal
+     movement near the trough's edge (Mair & Taylor 1997, p. 2362).
+   - No flag: it is a method's assumption, recorded like Mair's constant volume. TODO #31 still revisits horizontal
+     movement across all methods.
+5. **At the surface** (z ≤ 1 mm, θ = 1): the settlement is `transverse_surface_trough`'s with the k variant and the same
+   k. The horizontal movement isn't: it points at the invert, z₀/z_i times the surface trough's, which points at the
+   axis. Across the step it is 1/θ times the value just below, as settlement is. The docstring states both.
+6. **Validity.**
+   - **Depth:** the crown limit, as for Mair's: a point deeper than z₀ − D/2 + 1 mm, outside the bore, is `outside` and
+     gets the trough at the crown with depth derivatives zero. Oteo states no limit; garisenda applies Bracegirdle et
+     al. (1996)'s, and the flag's reason says so (the wording the linear method had). Rejected: the invert, where the
+     width reaches zero, since beside the bore the trough is no longer the movement.
+   - **θ:** outside 0.8 ≤ θ ≤ 1.0 (2003, Fig. 13) is an `outside` flag on every point, naming `depth_volume_ratio`, its
+     value and the range. No `marginal` band: no source gives one.
+   - **η:** outside 0.75 ≤ η ≤ 1.25 (2003, p. 59; 2014, p. 61) the same, naming `ground_parameter`.
+   - **k:** no range checked, a warning as for the surface trough (SPEC §5.2): Oteo's 0.5–0.6 is "of the order of",
+     from Madrid measurements, not a stated range (user, 2026-11-14; a flag for k may come later). Rejected for now:
+     flagging outside 0.5–0.6, which would flag London's 0.5 boundary and every sand.
+   - **Assumptions, not checked:** developed for Madrid's ground (Oteo et al. 2003, §4); Sagaseta & Oteo's width "for
+     homogeneous ground without considerable influence of the fill (H_p ≤ 1–1.5 D)" (p. 59), which garisenda can't check
+     without the ground profile; θ's choice isn't explained by the source.
+   - Points inside the bore or above the surface still raise. k, η and θ that aren't positive and finite raise.
+7. **The surface width formula is always positive for a buried tunnel:** 0.52 z₀/D − 0.21 > 0 for z₀/D > 0.404, and a
+   tunnel's crown is below the surface (z₀ ≥ D/2). No check is needed beyond the tunnel's own.
+
+### Sources
+- **`oteo2003`:** Oteo Mazo, Rodríguez Ortiz & Mendaña Saavedra (2003), "Sobre los sistemas y parámetros geotécnicos de
+  diseño en la ampliación del metro de Madrid", *Revista de Obras Públicas* 3429, pp. 49–67: Fig. 13, p. 61 (the trough
+  at depth, θ 0.8–1.0); p. 59 (V_s ≈ 2.5 δ_max i; i/D = η (0.52 H/D − 0.21), η 0.75–1.25; i = α H, α ≈ 0.5–0.6; V_s as a
+  percentage of the excavated section). Verified against the page scans on 2026-11-14.
+- **`diezrubio_oteo2014`:** Díez Rubio & Oteo Mazo (2014), *ROP* 3557, pp. 55–68: p. 61 (i/D = η (0.52 H/D − 0.21),
+  "Oteo y Sagaseta (1974)", H the axis depth, η 0.75 Quaternary to 1.25 *peñuelas* and gypsum); Fig. 10, p. 62 (Fig. 13
+  reprinted, credited to Oteo 2003). Verified against the text layer on 2026-11-14.
+- **`sagaseta_oteo1974`:** the original of the width formula. 🔬 not read; cited through the two above (SPEC §2.1).
+- **`oteo1999`:** the Madrid Model, WTC '99. 🔬 not found free; not cited for any equation.
+- **`bracegirdle1996`:** p. 660, the crown limit, already verified.
+
+### Acceptance criteria
+Golden values are hand calculations from Fig. 13 as printed (δ_z,max = δ₀,max (2H + D)/(2H + D − 2z) θ,
+i_z = i₀ (1 − 2z/(2H + D)), δ₀,max = V_L A/(√(2π) i₀)), worked as in criterion 1. The equations are closed form,
+so the tolerance is 1e-9 relative plus half a unit in the 8th figure printed.
+
+Common inputs: a tunnel along x, axis depth z₀ = H = 20 m, D = 6 m, V_L = 1 %, θ = 0.9. A = 28.274334 m²,
+V_L A = 0.28274334 m²/m. For k = 0.5: i₀ = 10 m, δ₀,max = 0.011279827 m. For η = 1.0: i₀ = 6 (0.52 · 20/6 − 0.21)
+= 9.14 m, δ₀,max = 0.012341168 m.
+
+1. **Settlement at depth, k variant** (`oteo_trough_width(trough_width_parameter=0.5, depth_volume_ratio=0.9)`):
+
+   | o (m) | z (m) | i_z (m) | S (m) |
+   |---|---|---|---|
+   | 0 | 10 | 5.6521739 | 0.017960956 |
+   | 5 | 10 | 5.6521739 | 0.012145128 |
+   | 0 | 17 (crown) | 2.6086957 | 0.038915404 |
+   | 5 | 17 (crown) | 2.6086957 | 0.0062002189 |
+   | 10 | 16 | 3.0434783 | 0.00015096312 |
+
+   e.g. z = 10: i = 10 (1 − 20/46) = 5.6521739; δ = 0.011279827 · 46/26 · 0.9 = 0.017960956; at o = 5,
+   × exp(−25/(2 · 5.6521739²)) = 0.012145128.
+2. **Settlement at depth, η variant** (`oteo_sagaseta_trough_width(ground_parameter=1.0, depth_volume_ratio=0.9)`): at z
+   = 10, i = 9.14 · 26/46 = 5.1660870 and S = 0.019650936 (o = 0), 0.012301948 (o = 5); at z = 17, i = 2.3843478 and S =
+   0.042577028 (o = 0), 0.0047236910 (o = 5).
+3. **The step at the surface:** with θ = 0.9 and k = 0.5, at z = 0 the settlement equals `transverse_surface_trough`'s
+   with k = 0.5 to 1e-12 relative (0.011279827 at o = 0, 0.0099544126 at o = 5), and so does every settlement
+   derivative; u_n at o = 5 is −5 · 0.0099544126/23 = −0.0021640027, not the surface trough's −0.0024886032. At z = 2
+   mm, i = 9.9991304, S = 0.010152727 (o = 0) and 0.0089595556 (o = 5), and u_n = −0.0019478989 (o = 5). At z = 0.5 mm,
+   θ = 1.
+4. **Volume:** at z = 0, 5, 10 and 17 m, the numerical integral of S over o (±10 i) is V_L A = 0.28274334 at z = 0 and θ
+   V_L A = 0.25446900 below, to 1e-9 relative.
+5. **The width reaches zero at the invert:** `TroughWidth.at` for Oteo's methods gives i = 0 at z = z₀ + D/2 and i₀ at z
+   = 0, and (c₀, c₁) = (i₀ D/(2 z₀ z_i), i₀/z_i): for k = 0.5, (0.065217391, 0.43478261).
+6. **Horizontal movement:** u_n = −o S/(z_i − z), z_i = 23 m, for k = 0.5: −0.0046712031 at (o, z) = (5, 10);
+   −0.0051668491 at (5, 17); −0.00021566160 at (10, 16); for η = 1.0, −0.0047315186 at (5, 10). Zero over the axis.
+   Constant volume: du_n/do + dS/dz = 0 from the exact derivatives at z = 5 and 12 m, o = ±3 and ±8 m, to 1e-12 of S/i.
+7. **Derivatives:** the gradient, Hessian and third derivative of settlement and horizontal movement match central
+   finite differences of the same field at points at z = 5 and 12 m, o = ±3 and ±8 m, on the existing tolerance of the
+   trough's tests; they are θ times today's trough's with the same (c₀, c₁).
+8. **Segments at any angle and changing depth:** on a level segment at z = 10 m at 45° to the tunnel, the settlement at
+   the point with |o| = 5√2 is 0.0082124878, and the critical distances are exactly where o = 0, ±i, ±√3 i, ±0.74196378
+   i and ±2.3344142 i (i = 5.6521739), as for Mair's. On a segment from (−10, −10, 4) to (10, 10, 16), `evaluate` gives
+   S = 0.017960956 and u_n = 0 at its midpoint (o = 0, z = 10), and S = 0.00015096312 and u_n = −0.00021566160 at its
+   end (o = 10, z = 16); its critical distances are each a zero of one of the eight functions to 1e-9 m.
+9. **Superposition:** two Oteo troughs, and an Oteo and a Mair trough, superpose with sums of their fields, as two Mair
+   troughs do.
+10. **The checks work:** `check_continuous_pipe`, `check_jointed_pipe` and `check_building` on Oteo's trough at z = 10 m
+    (level, perpendicular and at 45°) give every check a value, with the figures drawn.
+11. **No horizontal flag:** Oteo's trough has no flag about horizontal movement; the derivation is in its method record
+    and assumptions (criterion 14).
+12. **Validity:** below the crown, a point at z = 19 m, o = 5 m gets the crown's value (0.0062002189), depth derivatives
+    exactly zero, verdict `outside`, and the flag says the limit is applied to Oteo's method by garisenda. θ = 0.8 and
+    1.0 are `within`; 0.79 and 1.01 `outside` at every point, naming `depth_volume_ratio`; likewise η = 0.75, 1.25
+    within and 0.74, 1.26 outside, naming `ground_parameter`. k = 0.4 is `within` with the unchecked-range warning. A
+    point inside the bore raises.
+13. **Missing and bad judgments:** a missing `trough_width_parameter`, `ground_parameter` or `depth_volume_ratio` is a
+    `TypeError` naming it and how to set it; zero, negative, infinite or NaN values raise `ValueError`.
+14. **Recorded:** the result's inputs hold `trough_width` (the method's name), the method's own inputs (k or η, and θ)
+    as design judgments, and the method record cites Oteo et al. (2003), Fig. 13, and for the η variant Sagaseta & Oteo
+    (1974) through Oteo et al. (2003) and Díez Rubio & Oteo (2014). The assumptions include Madrid's ground, the step at
+    the surface, √(2π) for 2.5 and the horizontal movement as garisenda's derivation. `tests/test_published_text.py`
+    passes.
+15. **Sweep:** `gs.sweep` over `trough_width_parameter` and over `depth_volume_ratio` with `oteo_trough_width` records
+    each value as used.
+16. **Removed:** `gs.sources.linear_trough_width` doesn't exist; no file in `src/`, `docs/site/` or `tests/` names it;
+    the docs build is strict-clean.
