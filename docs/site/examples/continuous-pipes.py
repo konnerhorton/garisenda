@@ -13,7 +13,7 @@ tunnel = gs.sources.IdealizedTunnel(
 trough = gs.sources.transverse_trough(
     tunnel,
     volume_loss=1.0 * u.percent,
-    trough_width=gs.sources.linear_trough_width(trough_width_parameter=0.5),
+    trough_width=gs.sources.mair_trough_width(),
 )
 pipe = gs.utilities.perpendicular_utility(
     tunnel,
@@ -50,7 +50,7 @@ print()
 fig, axs = gs.plot.profile(result)
 fig.savefig("continuous-pipes.png", dpi=100)
 
-# An interval as long as the trough's width parameter, i = 9 m, is too coarse:
+# An interval about as long as the trough's width, i = 9.35 m, is too coarse:
 # the discrete compressive strain falls well short of the analytical one.
 coarse = gs.check_continuous_pipe(
     profile,

@@ -367,7 +367,10 @@ Tests only.
   `oteo_trough_width`'s `trough_width_parameter`.
 - `examples/{cross-section,jointed-pipes,profile,buildings,continuous-pipes}.py`: Mair's method, or Oteo's where the
   page's text depends on a k; prose quoting their numbers updated.
-- `docs/site/reference/sources.md`: lists `oteo_trough_width`, `oteo_sagaseta_trough_width`; drops the linear one.
+- `docs/site/reference/sources.md`: lists `oteo_trough_width`, `oteo_sagaseta_trough_width` (added in step 2); the
+  linear one goes in step 7, with the function, since every public name needs an entry.
+- `src/garisenda/presets.py` (added at build): the pullout caveat's worked example names Mair's width (i = 9.35 m),
+  not the linear one; its "about a third" holds (0.73 mm against 2.38 mm).
 - Strict docs build clean.
 
 ### 7. `oteo-trough-width: remove linear_trough_width` (Sonnet)

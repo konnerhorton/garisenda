@@ -24,7 +24,7 @@ The method splits the wall where its settlement curve changes from hogging (conv
 - **the deflection Δ** is the largest departure of the settlement from the chord, and the **deflection ratio** Δ/L the quantity the beam is bent by;
 - **the horizontal strain** ε_h is the zone's average ground strain along the wall, the change in along-wall movement over the zone divided by L, tension positive.
 
-`result.zones` has one row per zone. In the example, the wall over one tunnel has three: hogging, sagging over the tunnel, hogging. The two hogging zones are in tension (ε_h = 327 µε), the sagging zone in compression (−600 µε).
+`result.zones` has one row per zone. In the example, the wall over one tunnel has three: hogging, sagging over the tunnel, hogging. The two hogging zones are in tension (ε_h = 201 µε), the sagging zone in compression (−369 µε).
 
 ### The strains
 
@@ -33,13 +33,13 @@ The wall is a beam of height H and unit width. Hogging bends it about its bottom
 - **ε_bt = ε_h + ε_b**, the total bending strain (Eq. 9);
 - **ε_dt = 0.35 ε_h + √((0.65 ε_h)² + ε_d²)**, the total diagonal strain, with Poisson's ratio 0.3 (Eq. 10).
 
-The zone's tensile strain is the larger of the two, and `governed_by` says which. Its damage category is the band of `category_limits` it falls in. In the example, the hogging zones govern, in bending, at 475 µε, category 0 (negligible): tension from the ground adds to the bending. In the sagging zone, the compression of −600 µε cancels the bending strain, and the diagonal strain governs at 222 µε.
+The zone's tensile strain is the larger of the two, and `governed_by` says which. Its damage category is the band of `category_limits` it falls in. In the example, the hogging zones govern, in bending, at 344 µε, category 0 (negligible): tension from the ground adds to the bending. In the sagging zone, the compression of −369 µε offsets most of the bending strain, leaving 189 µε, just above the diagonal strain's 166 µε.
 
 ### The checks
 
 `result.checks` has, in order: `settlement` and `slope` (Stage 1), a `zone_<n>` check per zone, and `damage_category`, the governing zone's. Each zone's check is its tensile strain against the upper limit of the acceptable category, 0.15 % for category 2. A zone's strain is a beam's over the whole zone, not at a point, so its `governing_distance` is NaN. Δ's distance is in `zones`.
 
-In the example the wall fails Stage 1 (18.3 mm of settlement, against 10 mm) and passes Stage 2, at a utilization of 0.32. That is how the staged method is used: Stage 1 screens, and a wall that fails it is assessed in Stage 2.
+In the example the wall fails Stage 1 (17.8 mm of settlement, against 10 mm) and passes Stage 2, at a utilization of 0.23. That is how the staged method is used: Stage 1 screens, and a wall that fails it is assessed in Stage 2.
 
 ## The figures
 
@@ -63,12 +63,12 @@ The thin vertical lines are the zone ends. The hatched ends of the wall are beyo
 
 Each judgment changes the answer, and none has a default. The example prints what each does to the wall above.
 
-- **The beam** (`beam_method`): `gs.buildings.burland_wroth_beam()` gives Eqs. 7 and 8 as Mair, Taylor & Burland write them, which imply a shear-deflection coefficient of 3/2. `gs.buildings.timoshenko_beam()` takes Timoshenko's 6/5 for a rectangle, and gives larger strains at the same Δ/L. Here it moves the wall from category 0 to 1 (506 µε against 475).
-- **E/G** (`youngs_to_shear_modulus_ratio`): how stiff the wall is in shear against bending. `gs.presets.youngs_to_shear_modulus_ratio(structure="masonry")` is 2.6, `"framed"` 12.5 for a reinforced concrete frame on shallow foundations. A framed wall is soft in shear, so diagonal strain governs: 369 µε here.
+- **The beam** (`beam_method`): `gs.buildings.burland_wroth_beam()` gives Eqs. 7 and 8 as Mair, Taylor & Burland write them, which imply a shear-deflection coefficient of 3/2. `gs.buildings.timoshenko_beam()` takes Timoshenko's 6/5 for a rectangle, and gives larger strains at the same Δ/L. Here it gives 374 µε against 344, both category 0.
+- **E/G** (`youngs_to_shear_modulus_ratio`): how stiff the wall is in shear against bending. `gs.presets.youngs_to_shear_modulus_ratio(structure="masonry")` is 2.6, `"framed"` 12.5 for a reinforced concrete frame on shallow foundations. A framed wall is soft in shear, so diagonal strain governs: 256 µε here.
 - **The damage categories** (`category_limits`) and **the acceptable category** (`acceptable_category`): `gs.presets.damage_categories()` is Table 2 of Mair, Taylor & Burland, after Boscardin & Cording (1989). Practice often accepts category 2 (slight). `None` reports the categories with no pass or fail. A table of your own is a `gs.buildings.DamageCategories`.
-- **The cut-off** (`cutoff`): how much of the wall is assessed. `gs.buildings.no_cutoff()` assesses the whole wall. `gs.buildings.trough_width_cutoff(multiple=...)` assesses only the part within that many trough widths i of a trough's axis in plan, with i at foundation level. Practice varies, and garisenda chooses no multiple. Cutting can lower the strains as well as raise them: a zone cut short has a shorter L and a different chord. Here, with no cut-off, the hogging zones run to the wall's ends and give 497 µε, more than the 475 µε with the cut-off. Stage 1 covers the whole wall either way.
+- **The cut-off** (`cutoff`): how much of the wall is assessed. `gs.buildings.no_cutoff()` assesses the whole wall. `gs.buildings.trough_width_cutoff(multiple=...)` assesses only the part within that many trough widths i of a trough's axis in plan, with i at foundation level. Practice varies, and garisenda chooses no multiple. Cutting can lower the strains as well as raise them: a zone cut short has a shorter L and a different chord. Here, with no cut-off, the hogging zones run to the wall's ends and give 385 µε, more than the 344 µε with the cut-off. Stage 1 covers the whole wall either way.
 - **The Stage 1 limits** (`settlement_limit`, `slope_limit`): `gs.presets.preliminary_assessment_limits()` gives 10 mm and 1/500 (2 mm/m). They were set against the ground surface; garisenda checks them at foundation level, which is more onerous for a foundation below it. A slope must be a quantity (`2 * u("mm/m")`, `0.2 * u.percent`), since 1/500, 0.2 % and 2 mm/m are all in use. `None` reports a value with no limit.
-- **The foundation depth**, the wall's own: the trough at depth is narrower, so the same wall at the surface bends less (414 µε here).
+- **The foundation depth**, the wall's own: the trough at depth is narrower, so the same wall at the surface bends less (316 µε here).
 
 Each preset carries caveats, which the result adds to its `assumptions`; read them in [the presets' reference](../reference/presets.md). `interaction` takes only `"greenfield"`: the wall follows the ground with no stiffness of its own, which is usually conservative.
 
@@ -78,7 +78,7 @@ Over two tunnels, the settlement has a sagging zone over each, and the wall has 
 
 ![A wall 85 m long over twin tunnels 25 m apart: five zones, hogging, sagging, hogging, sagging, hogging](../img/generated/buildings-twins.png)
 
-The middle hogging zone, between the tunnels, governs at 582 µε, category 1: it is bent by both troughs.
+The middle hogging zone, between the tunnels, governs at 374 µε, more than the 347 µε of the outer ones: it is bent by both troughs.
 
 ## The depth limit
 
@@ -88,7 +88,7 @@ A wall wholly beyond the cut-off has no zone. It is flagged *within* with the re
 
 ## Sweeps
 
-A sweep of a function that returns a building check has each check in its row, as for a pipe, and `damage_category_category`, the governing category, for each run. In the example, the wall reaches category 1 at a volume loss of 2 % and category 2 at 3 %. See [Sweeps](sweep.md).
+A sweep of a function that returns a building check has each check in its row, as for a pipe, and `damage_category_category`, the governing category, for each run. In the example, the wall reaches category 1 at a volume loss of 3 %. See [Sweeps](sweep.md).
 
 ## Sources
 
