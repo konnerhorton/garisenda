@@ -684,3 +684,113 @@ def test_the_assumptions(make):
         assert text in assumptions
     if make is oteo_sagaseta:
         assert "H_p <= 1-1.5 D" in assumptions
+
+
+# Criterion 10: the checks work on Oteo's trough, with their figures
+
+
+def level_asset_vertices(angle):
+    """Plan ends of a 60 m asset crossing the axis at an angle to the normal."""
+    t, n = np.array(tunnel().tangent), np.array(tunnel().normal)
+    a = math.radians(angle)
+    direction = math.cos(a) * n + math.sin(a) * t
+    return -30.0 * direction, 30.0 * direction
+
+
+GEOMETRIES = {"perpendicular": 0.0, "45 degrees": 45.0}
+STRAIN_LIMIT = u.Quantity(1000, "µε")
+
+
+def pipe(angle):
+    start, end = level_asset_vertices(angle)
+    return gs.utilities.Utility(
+        utility_id="W-1", vertices=[(*start, 10.0), (*end, 10.0)], diameter=0.3
+    )
+
+
+def wall(angle):
+    start, end = level_asset_vertices(angle)
+    return gs.buildings.Building(
+        building_id="B-1",
+        vertices=[tuple(start), tuple(end)],
+        foundation_depth=10.0,
+        height=8.0,
+    )
+
+
+def continuous(profile):
+    return gs.check_continuous_pipe(
+        profile,
+        interval=1.0,
+        interaction="greenfield",
+        tensile_strain_limit=STRAIN_LIMIT,
+        compressive_strain_limit=STRAIN_LIMIT,
+        bending_strain_limit=STRAIN_LIMIT,
+        radius_of_curvature_limit=1000 * u.m,
+    )
+
+
+def jointed(profile):
+    return gs.check_jointed_pipe(
+        profile,
+        pipe_lengths={("spun_grey_iron", 0.3): 4.0},
+        pipe_type="spun_grey_iron",
+        interaction="greenfield",
+        joint_rotation_limit=1.5 * u.degree,
+        joint_pullout_limit=15 * u.mm,
+        tensile_strain_limit=STRAIN_LIMIT,
+        compressive_strain_limit=STRAIN_LIMIT,
+        bending_strain_limit=STRAIN_LIMIT,
+        radius_of_curvature_limit=1000 * u.m,
+    )
+
+
+def building(profile):
+    limits = gs.presets.preliminary_assessment_limits()
+    return gs.check_building(
+        profile,
+        beam_method=gs.buildings.timoshenko_beam(),
+        youngs_to_shear_modulus_ratio=2.6,
+        category_limits=gs.presets.damage_categories(),
+        cutoff=gs.buildings.no_cutoff(),
+        settlement_limit=limits.settlement,
+        slope_limit=limits.slope,
+        acceptable_category=2,
+        interaction="greenfield",
+    )
+
+
+CHECKS = {
+    "continuous pipe": (pipe, continuous),
+    "jointed pipe": (pipe, jointed),
+    "building": (wall, building),
+}
+
+
+@pytest.mark.parametrize("make", [oteo, oteo_sagaseta])
+@pytest.mark.parametrize("geometry", GEOMETRIES)
+@pytest.mark.parametrize("name", CHECKS)
+def test_the_checks_work(name, geometry, make):
+    import matplotlib as mpl
+    import matplotlib.pyplot as plt
+
+    asset, run = CHECKS[name]
+    profile = gs.movement_profile(
+        asset(GEOMETRIES[geometry]), trough(make()), spacing=1.0
+    )
+    assert profile.validity == "within"
+    result = run(profile)
+    # A foundation 10 m down is outside the building method's own range
+    # (z_f/z0 < 0.2), flagged by the check, not the trough.
+    if name == "building":
+        (flag,) = result.warnings
+        assert flag.limit.startswith("z_f/z0 < 0.2")
+    else:
+        assert result.validity == "within"
+    assert len(result.checks)
+    assert result.checks["value"].notna().all()
+    before = dict(mpl.rcParams)
+    fig, axs = gs.plot.profile(result)
+    assert dict(mpl.rcParams) == before
+    assert all(any(line.get_gid() for line in ax.get_lines()) for ax in np.ravel(axs))
+    plt.close(fig)

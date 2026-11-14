@@ -412,3 +412,85 @@ def test_troughs_at_depth_flag_below_each_crown_by_source():
     assert (
         "applied to the width method 'linear' by garisenda" in movement.flags[1].reason
     )
+
+
+# Oteo et al. (2003)'s trough at depth superposed: two of Oteo's, and Oteo's
+# with Mair's, sum their fields as two of Mair's do.
+
+
+def oteo_pair(other):
+    north = north_tunnel()
+    south = north.parallel(offset=30.0, diameter=6.0, axis_depth=24.0)
+    return gs.superpose(
+        north=gs.sources.transverse_trough(
+            north,
+            volume_loss=1 * u.percent,
+            trough_width=gs.sources.oteo_trough_width(
+                trough_width_parameter=0.5, depth_volume_ratio=0.9
+            ),
+        ),
+        south=gs.sources.transverse_trough(
+            south, volume_loss=1.5 * u.percent, trough_width=other
+        ),
+    )
+
+
+OTHERS = {
+    "Oteo": lambda: gs.sources.oteo_sagaseta_trough_width(
+        ground_parameter=1.0, depth_volume_ratio=0.85
+    ),
+    "Mair": gs.sources.mair_trough_width,
+    "Mair twice": None,
+}
+
+
+@pytest.mark.parametrize("case", sorted(OTHERS))
+def test_oteo_troughs_at_depth_sum(case):
+    if case == "Mair twice":
+        north = north_tunnel()
+        south = north.parallel(offset=30.0, diameter=6.0, axis_depth=24.0)
+        source = gs.superpose(
+            north=gs.sources.transverse_trough(
+                north,
+                volume_loss=1 * u.percent,
+                trough_width=gs.sources.mair_trough_width(),
+            ),
+            south=gs.sources.transverse_trough(
+                south,
+                volume_loss=1.5 * u.percent,
+                trough_width=gs.sources.mair_trough_width(),
+            ),
+        )
+    else:
+        source = oteo_pair(OTHERS[case]())
+    # In plan at 30 degrees to the tunnels, from the surface to 16 m deep, so
+    # both sides of theta's step at the surface are summed.
+    distance = np.linspace(-20.0, 60.0, 9)
+    x = distance * math.cos(math.radians(30))
+    y = 50.0 + distance * math.sin(math.radians(30))
+    depth = np.array([0.0, 0.0005, 0.002, 4.0, 8.0, 10.0, 12.5, 16.0, 16.0])
+    total = source.evaluate(x=x, y=y, depth=depth)
+    parts = [part.evaluate(x=x, y=y, depth=depth) for part in source.sources.values()]
+    for name in ("displacement", "gradient", "hessian", "third_derivative"):
+        np.testing.assert_allclose(
+            getattr(total, name),
+            sum(getattr(part, name) for part in parts),
+            rtol=1e-14,
+            atol=0,
+        )
+    assert list(total.verdict) == ["within"] * len(x)
+
+
+def test_oteo_troughs_flags_come_from_each_source():
+    source = oteo_pair(
+        gs.sources.oteo_sagaseta_trough_width(
+            ground_parameter=1.3, depth_volume_ratio=0.9
+        )
+    )
+    movement = source.evaluate(
+        x=np.array([0.0, 30.0]), y=np.full(2, 50.0), depth=[5.0, 5.0]
+    )
+    assert list(movement.verdict) == ["outside"] * 2
+    (flag,) = movement.flags
+    assert flag.source == "south"
+    assert flag.reason.startswith("ground_parameter = 1.3 is outside")
