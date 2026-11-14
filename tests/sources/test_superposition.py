@@ -4,6 +4,7 @@ import math
 
 import numpy as np
 import pytest
+from doubles import LINEAR_DOUBLE_NAME, linear_width_double
 
 import garisenda as gs
 from garisenda.sources._superposition import ASSUMPTION, METHOD
@@ -365,7 +366,7 @@ def mixed():
         south=gs.sources.transverse_trough(
             south,
             volume_loss=1.5 * u.percent,
-            trough_width=gs.sources.linear_trough_width(trough_width_parameter=0.4),
+            trough_width=linear_width_double(0.4),
         ),
     )
 
@@ -390,7 +391,7 @@ def test_troughs_at_depth_records():
     source = mixed()
     records = {entry.name: entry for entry in source.inputs}
     assert records["north.trough_width"].value == "Mair et al. (1993), clay"
-    assert records["south.trough_width"].value == "linear"
+    assert records["south.trough_width"].value == LINEAR_DOUBLE_NAME
     assert records["south.trough_width_parameter"].value.magnitude == 0.4
     assert "north.trough_width_parameter" not in records
     assert records["north.depth_tolerance"].kind == "constant or setting"
@@ -410,7 +411,8 @@ def test_troughs_at_depth_flag_below_each_crown_by_source():
     assert all(flag.points == (0, 1, 2) for flag in movement.flags)
     assert "garisenda" not in movement.flags[0].reason
     assert (
-        "applied to the width method 'linear' by garisenda" in movement.flags[1].reason
+        f"applied to the width method {LINEAR_DOUBLE_NAME!r} by garisenda"
+        in movement.flags[1].reason
     )
 
 

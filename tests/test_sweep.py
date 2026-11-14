@@ -4,6 +4,7 @@ from dataclasses import dataclass, replace
 import numpy as np
 import pandas as pd
 import pytest
+from doubles import linear_width_double
 
 import garisenda as gs
 from garisenda._inputs import record_method
@@ -476,7 +477,7 @@ def test_a_sweep_that_switches_method_raises():
         width = (
             gs.sources.mair_trough_width()
             if volume_loss.m > 1.5
-            else gs.sources.linear_trough_width(trough_width_parameter=0.5)
+            else linear_width_double(0.5)
         )
         trough = gs.sources.transverse_trough(
             tunnel, volume_loss=volume_loss, trough_width=width
@@ -496,10 +497,10 @@ def test_a_sweep_that_switches_method_raises():
             spacing=2.5,
         )
 
-    # The method changes between runs, so its record does: linear, then Mair's.
+    # The method changes between runs, so its record does: the double, then Mair's.
     with pytest.raises(
         ValueError,
-        match=r"trough_width isn't in vary but changed.*\(linear in .*"
+        match=r"trough_width isn't in vary but changed.*\(test double: .* in .*"
         r"Mair et al\. \(1993\), clay in run 1",
     ):
         gs.sweep(run, vary={"volume_loss": [1, 2] * u.percent})
@@ -515,7 +516,7 @@ def pipe_check(volume_loss=1 * u.percent, depth=2.0, radius_limit=1000 * u.m):
     trough = gs.sources.transverse_trough(
         tunnel,
         volume_loss=volume_loss,
-        trough_width=gs.sources.linear_trough_width(trough_width_parameter=0.5),
+        trough_width=linear_width_double(0.5),
     )
     utility = gs.utilities.perpendicular_utility(
         tunnel,
@@ -610,7 +611,7 @@ def jointed_pipe_check(volume_loss=1 * u.percent):
     trough = gs.sources.transverse_trough(
         tunnel,
         volume_loss=volume_loss,
-        trough_width=gs.sources.linear_trough_width(trough_width_parameter=0.5),
+        trough_width=linear_width_double(0.5),
     )
     utility = gs.utilities.perpendicular_utility(
         tunnel,
@@ -672,7 +673,7 @@ def building_check(volume_loss=1 * u.percent):
     trough = gs.sources.transverse_trough(
         reference,
         volume_loss=volume_loss,
-        trough_width=gs.sources.linear_trough_width(trough_width_parameter=0.5),
+        trough_width=linear_width_double(0.5),
     )
     building = gs.buildings.perpendicular_building(
         reference,

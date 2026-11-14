@@ -288,8 +288,8 @@ V_L A = 0.28274334 m²/m. For k = 0.5: i₀ = 10 m, δ₀,max = 0.011279827 m. F
 
 Spec amendment (plan review, 2026-11-14): the tests that check assessments against merged hand values (M2 (b), M3 (a),
 M3 (b), M4 (a), the profile, superposition, critical-distance and extent cases) keep them, on a test-only width built in
-`tests/conftest.py` as `gs.sources.TroughWidth(...)` with (c₀, c₁) = (0, k), named as a test double. They check the
-assessments, not the width. Replaces the spec's "Tests" bullet. Oteo's methods get their own tests (criteria 1–15).
+`tests/doubles.py` (step 5) as `gs.sources.TroughWidth(...)` with (c₀, c₁) = (0, k), named as a test double. They check
+the assessments, not the width. Replaces the spec's "Tests" bullet. Oteo's methods get their own tests (criteria 1–15).
 
 Sessions: steps 1–4 Opus, 5–7 Sonnet (new session), 8 Opus (new session).
 
@@ -319,11 +319,11 @@ A refactor, no behavior change; `linear_trough_width` stays until step 7.
 - Tests, new `tests/sources/test_oteo_trough_width.py`: criteria 1, 2 (golden tables), 3 (step: z = 0 vs
   `transverse_surface_trough` on displacement[:, 2] and gradient[:, :, :2]; u_n −0.0021640027; z = 2 mm and 0.5 mm),
   4 (volume by the trapezoid rule by hand over ±10 i: `np.trapz` is gone from numpy 2.4), 5 (`at` and
-  `coefficients`), 6 (u_n goldens, zero over the axis, du_n/do + dS/dz = 0), 7 (gradient/Hessian/third vs central differences, and θ × the same-(c₀, c₁) field), 8 (45° level
-  segment and the changing-depth segment, `evaluate` and `critical_distances`), 13 (missing → `TypeError` naming it;
-  0, −1, inf, nan → `ValueError`), 15 (`tests/test_sweep.py`: sweeps over `trough_width_parameter` and
-  `depth_volume_ratio` replace the linear k sweep). Goldens via a `golden()` helper (tolerance 1e-9 + half a unit in the
-  8th figure).
+  `coefficients`), 6 (u_n goldens, zero over the axis, du_n/do + dS/dz = 0), 7 (gradient/Hessian/third vs central
+  differences, and θ × the same-(c₀, c₁) field), 8 (45° level segment and the changing-depth segment, `evaluate` and
+  `critical_distances`), 13 (missing → `TypeError` naming it; 0, −1, inf, nan → `ValueError`), 15
+  (`tests/test_sweep.py`: sweeps over `trough_width_parameter` and `depth_volume_ratio` replace the linear k sweep).
+  Goldens via a `golden()` helper (tolerance 1e-9 + half a unit in the 8th figure).
 
 ### 3. `oteo-trough-width: flag Oteo's ranges and record its assumptions` (Opus)
 - `_trough_width.py`: θ outside 0.8–1.0 and η outside 0.75–1.25 fill `range_flags`, naming the argument, its value and
@@ -349,9 +349,12 @@ Tests only.
   a value, figures drawn (gid panels present, `rcParams` unchanged).
 
 ### 5. `oteo-trough-width: move the tests to a test-only linear width` (Sonnet)
-- `tests/conftest.py`: `linear_width_double(k)`, a `gs.sources.TroughWidth` with `resolve=lambda z0, D: (0.0, k)`,
-  `depth_volume_ratio=1.0`, no range flags, `crown_limit_by_garisenda=True`, name `"test double: i = k (z0 - z)"`,
-  its `trough_width_parameter` input recorded via `record()`.
+- `tests/doubles.py` (amended at build: a function in `conftest.py` can't be imported under
+  `--import-mode=importlib`, so `pyproject.toml` gets `pythonpath = ["tests"]`): `linear_width_double(k)`, a
+  `gs.sources.TroughWidth` with `resolve=lambda z0, D: (0.0, k)`, `depth_volume_ratio=1.0`, no range flags,
+  `crown_limit_by_garisenda=True`, name `"test double: i = k (z0 - z)"`, its `trough_width_parameter` input recorded
+  via `record()`. The property tests' widths draw Mair's, Oteo's two and the double; the linear method's property at
+  the surface becomes Oteo's (settlement and its in-plane derivatives equal the surface trough's for any k and θ).
 - Every test naming `linear_trough_width` uses it instead, with no golden changed (`grep -rln linear_trough_width
   tests`): `test_sweep.py`, `sources/{test_critical,test_trough_extent,test_transverse_trough,test_trough_width,
   test_transverse_trough_properties,test_superposition}.py`, `plot/{test_cross_section,conftest}.py`,

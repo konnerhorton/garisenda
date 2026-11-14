@@ -4,6 +4,7 @@ import math
 
 import numpy as np
 import pytest
+from doubles import linear_width_double
 from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
@@ -17,7 +18,7 @@ CASE_A = gs.sources.transverse_trough(
         reference_point=(0, 0), azimuth=0 * u.degree, diameter=6.0, axis_depth=20.0
     ),
     volume_loss=1 * u.percent,
-    trough_width=gs.sources.linear_trough_width(trough_width_parameter=0.5),
+    trough_width=linear_width_double(0.5),
 )
 
 

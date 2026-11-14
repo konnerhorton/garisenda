@@ -5,6 +5,7 @@ import math
 import numpy as np
 import pandas as pd
 import pytest
+from doubles import linear_width_double
 
 import garisenda as gs
 
@@ -444,7 +445,7 @@ AT_DEPTH = {
         ],
     ),
     "linear": (
-        lambda: gs.sources.linear_trough_width(trough_width_parameter=0.5),
+        lambda: linear_width_double(0.5),
         [
             (0.0, 2.25596545e-2, 0.0),
             (5.0, 1.36831221e-2, -6.84156105e-3),
@@ -504,7 +505,7 @@ def building_and_utility(depth=2.0):
     source = gs.sources.transverse_trough(
         tunnel(),
         volume_loss=1 * u.percent,
-        trough_width=gs.sources.linear_trough_width(trough_width_parameter=0.5),
+        trough_width=linear_width_double(0.5),
     )
     wall = gs.buildings.perpendicular_building(
         source.tunnel,

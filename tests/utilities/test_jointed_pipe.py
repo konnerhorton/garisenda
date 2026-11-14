@@ -5,6 +5,7 @@ import math
 import numpy as np
 import pandas as pd
 import pytest
+from doubles import linear_width_double
 
 import garisenda as gs
 
@@ -49,7 +50,7 @@ def trough():
     return gs.sources.transverse_trough(
         tunnel(),
         volume_loss=1 * u.percent,
-        trough_width=gs.sources.linear_trough_width(trough_width_parameter=0.5),
+        trough_width=linear_width_double(0.5),
     )
 
 
