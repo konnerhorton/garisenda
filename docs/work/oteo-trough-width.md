@@ -128,9 +128,9 @@ one. Granular ground then has a method at depth again (SPEC §13 Q2).
 - **Docs site:** the below-the-surface guide replaces the linear method with Oteo's, and its k sweep sweeps
   `oteo_trough_width`'s k; the reference page lists the new functions; every example using `linear_trough_width` moves
   to Mair's or Oteo's method.
-- **Tests:** every use of `linear_trough_width` moves to `oteo_trough_width` (with θ = 1 where a test relied on constant
-  volume at the surface) or to Mair's method. The linear method's identity with `transverse_surface_trough` is replaced
-  by criterion 3.
+- **Tests:** tests that check assessments against merged hand values move to a test-only width with (c₀, c₁) = (0, k)
+  (amended at plan review, see `## Plan`); the linear method's own tests go, its identity with
+  `transverse_surface_trough` replaced by criterion 3.
 - **`CHANGELOG.md`, Unreleased:** Added, the two Oteo methods; Removed, `linear_trough_width`; Changed, `TroughWidth`'s
   attributes.
 
@@ -283,3 +283,109 @@ V_L A = 0.28274334 m²/m. For k = 0.5: i₀ = 10 m, δ₀,max = 0.011279827 m. F
     each value as used.
 16. **Removed:** `gs.sources.linear_trough_width` doesn't exist; no file in `src/`, `docs/site/` or `tests/` names it;
     the docs build is strict-clean.
+
+## Plan
+
+Spec amendment (plan review, 2026-11-14): the tests that check assessments against merged hand values (M2 (b), M3 (a),
+M3 (b), M4 (a), the profile, superposition, critical-distance and extent cases) keep them, on a test-only width built in
+`tests/conftest.py` as `gs.sources.TroughWidth(...)` with (c₀, c₁) = (0, k), named as a test double. They check the
+assessments, not the width. Replaces the spec's "Tests" bullet. Oteo's methods get their own tests (criteria 1–15).
+
+Sessions: steps 1–4 Opus, 5–7 Sonnet (new session), 8 Opus (new session).
+
+### 1. `oteo-trough-width: resolve TroughWidth against the tunnel` (Opus)
+A refactor, no behavior change; `linear_trough_width` stays until step 7.
+- `src/garisenda/sources/_trough_width.py`: `TroughWidth` drops `surface_coefficient` and `rate`; gets a field
+  `resolve: Callable[[float, float], tuple[float, float]]` ((z₀, D) → (c₀, c₁); public so a test double can build one),
+  `coefficients(*, axis_depth, diameter)`, `at(*, depth, axis_depth, diameter)`, `depth_volume_ratio: float` (1 for
+  Mair's and linear), `range_flags: tuple[tuple[str, str], ...]` ((reason, limit), empty for both), and
+  `crown_limit_by_garisenda: bool` (replaces the `LINEAR_NAME` check). Docstrings updated.
+- `src/garisenda/sources/_transverse_trough.py`: `transverse_trough` resolves (c₀, c₁) once and stores them on
+  `TransverseTrough` (`width_coefficients`); `width_at`, `_movement` use them; the crown flag's wording keys on
+  `crown_limit_by_garisenda`.
+- Tests: `tests/sources/test_trough_width.py` (new signatures, `coefficients` for Mair (0.175, 0.325)); anything else
+  reading `.rate` or `.at(..., axis_depth=)`.
+
+### 2. `oteo-trough-width: add Oteo's trough width at depth` (Opus)
+- `_trough_width.py`: `oteo_trough_width(*, trough_width_parameter, depth_volume_ratio)` and
+  `oteo_sagaseta_trough_width(*, ground_parameter, depth_volume_ratio)` with `@judgments`, `record()` for each input
+  (design judgment, dimensionless, "read as SI"), positive-finite checks raising `ValueError`; `resolve` per spec
+  decision 2 (i₀ = k z₀ or η D (0.52 z₀/D − 0.21), z_i = z₀ + D/2, c₁ = i₀/z_i, c₀ = i₀ D/(2 z₀ z_i)); names, equations,
+  sources (Oteo et al. 2003, Fig. 13 p. 61 and p. 59; Díez Rubio & Oteo 2014, p. 61 for η) as in the spec.
+- `_transverse_trough.py`, `_movement`: θ(z) = 1 where depth ≤ `DEPTH_TOLERANCE`, else `depth_volume_ratio`,
+  multiplied into `gauss` (so settlement, u_n and every derivative carry it).
+- `src/garisenda/sources/__init__.py`: export both.
+- Tests, new `tests/sources/test_oteo_trough_width.py`: criteria 1, 2 (golden tables), 3 (step: z = 0 vs
+  `transverse_surface_trough` on displacement[:, 2] and gradient[:, :, :2]; u_n −0.0021640027; z = 2 mm and 0.5 mm),
+  4 (volume by `np.trapz` over ±10 i, numpy 1.26), 5 (`at` and `coefficients`), 6 (u_n goldens, zero over the axis,
+  du_n/do + dS/dz = 0), 7 (gradient/Hessian/third vs central differences, and θ × the same-(c₀, c₁) field), 8 (45° level
+  segment and the changing-depth segment, `evaluate` and `critical_distances`), 13 (missing → `TypeError` naming it;
+  0, −1, inf, nan → `ValueError`), 15 (`tests/test_sweep.py`: sweeps over `trough_width_parameter` and
+  `depth_volume_ratio` replace the linear k sweep). Goldens via a `golden()` helper (tolerance 1e-9 + half a unit in the
+  8th figure).
+
+### 3. `oteo-trough-width: flag Oteo's ranges and record its assumptions` (Opus)
+- `_trough_width.py`: θ outside 0.8–1.0 and η outside 0.75–1.25 fill `range_flags`, naming the argument, its value and
+  the range; Oteo's methods set `crown_limit_by_garisenda=True`. Assumptions: Madrid's ground; Sagaseta & Oteo's
+  homogeneous ground with fill H_p ≤ 1–1.5 D (η variant); θ's choice unexplained; the step at the surface (Fig. 13
+  as printed scales the surface too); √(2π) for 2.5; horizontal movement as garisenda's derivation (spec decision 4's
+  wording) with the sands caveat; no range checked for k (k variant).
+- `_transverse_trough.py`: `_movement` adds one `outside` flag per range flag on every point; `BELOW_CROWN` wording
+  generalized ("applied to Oteo et al. (2003)'s method by garisenda"); trough-level `ASSUMPTIONS` reworded so volume and
+  constant volume hold for every method (V_L A at the surface, θ V_L A below); `HOW`, `transverse_trough` docstring
+  (equations, (c₀, c₁) for each method, the step, the invert, validity, sources) name Mair's and Oteo's methods.
+- Tests in `test_oteo_trough_width.py`: 11 (no flag mentions horizontal movement), 12 (z = 19 m, o = 5 m: 0.0062002189,
+  depth derivatives exactly 0, `outside`, flag reason names garisenda; θ 0.8/1.0 within, 0.79/1.01 outside on every
+  point naming `depth_volume_ratio`; η 0.75/1.25 vs 0.74/1.26 naming `ground_parameter`; k = 0.4 `within` with the
+  "No validity range is checked for k" assumption; inside the bore raises), 14 (inputs, method record, assumptions);
+  `tests/test_published_text.py` passes.
+
+### 4. `oteo-trough-width: test Oteo's trough in superposition and the checks` (Opus)
+Tests only.
+- `tests/sources/test_superposition.py`: criterion 9, Oteo + Oteo and Oteo + Mair sum their fields.
+- `tests/sources/test_oteo_trough_width.py` (or the checks' own files): criterion 10, `check_continuous_pipe`,
+  `check_jointed_pipe`, `check_building` on Oteo's trough at z = 10 m, level, perpendicular and at 45°: every check has
+  a value, figures drawn (gid panels present, `rcParams` unchanged).
+
+### 5. `oteo-trough-width: move the tests to a test-only linear width` (Sonnet)
+- `tests/conftest.py`: `linear_width_double(k)`, a `gs.sources.TroughWidth` with `resolve=lambda z0, D: (0.0, k)`,
+  `depth_volume_ratio=1.0`, no range flags, `crown_limit_by_garisenda=True`, name `"test double: i = k (z0 - z)"`,
+  its `trough_width_parameter` input recorded via `record()`.
+- Every test naming `linear_trough_width` uses it instead, with no golden changed (`grep -rln linear_trough_width
+  tests`): `test_sweep.py`, `sources/{test_critical,test_trough_extent,test_transverse_trough,test_trough_width,
+  test_transverse_trough_properties,test_superposition}.py`, `plot/{test_cross_section,conftest}.py`,
+  `profile/test_movement_profile.py`, `buildings/*`, `utilities/*`. Tests of the linear method itself (its records,
+  `test_linear_at_the_surface_is_m1`, "only the linear flag says…") are deleted; criteria 3, 12 and 14 cover Oteo's.
+
+### 6. `oteo-trough-width: move the docs site to Mair's and Oteo's methods` (Sonnet)
+- `docs/site/examples/below-the-surface.py` and `guides/below-the-surface.md`: Oteo's two methods replace the linear
+  one (wording from the docstrings of steps 2–3: θ, the step at the surface, the invert, the flags); the k sweep sweeps
+  `oteo_trough_width`'s `trough_width_parameter`.
+- `examples/{cross-section,jointed-pipes,profile,buildings,continuous-pipes}.py`: Mair's method, or Oteo's where the
+  page's text depends on a k; prose quoting their numbers updated.
+- `docs/site/reference/sources.md`: lists `oteo_trough_width`, `oteo_sagaseta_trough_width`; drops the linear one.
+- Strict docs build clean.
+
+### 7. `oteo-trough-width: remove linear_trough_width` (Sonnet)
+- `_trough_width.py`: `linear_trough_width`, `LINEAR_NAME`, `LINEAR_SOURCE`, `LINEAR_EQUATIONS`, `LINEAR_ASSUMPTIONS`
+  removed; `_transverse.py` docstring: at z = 0, `oteo_trough_width`'s settlement equals this trough with the same k,
+  its horizontal movement doesn't; `__init__.py`.
+- Test, criterion 16: `gs.sources` has no `linear_trough_width`, and `grep` finds it in no file in `src/`, `docs/site/`
+  or `tests/` (except this test's own string).
+
+### 8. `oteo-trough-width: close out` (Opus)
+- `CHANGELOG.md` Unreleased: Added the two Oteo methods; Removed `linear_trough_width`; Changed `TroughWidth`'s
+  attributes (`coefficients`, `at`'s `diameter`, `depth_volume_ratio`; `surface_coefficient`, `rate` gone).
+- `STATUS.md`; `SPEC.md` re-checked against what shipped (§2.5, §3, §5.2, §13 Q2); `docs/TODO.md` #31's "Today".
+- Look at the below-the-surface guide's figures against the spec. Full CI, Python 3.13 and 3.14, lowest-direct, strict
+  docs build. Merge `--no-ff` after approval.
+
+### Criteria → tests
+| Criterion | Step | Where |
+|---|---|---|
+| 1–8, 13 | 2 | `tests/sources/test_oteo_trough_width.py` |
+| 15 | 2 | `tests/test_sweep.py` |
+| 11, 12, 14 | 3 | `test_oteo_trough_width.py`, `tests/test_published_text.py` |
+| 9 | 4 | `tests/sources/test_superposition.py` |
+| 10 | 4 | `test_oteo_trough_width.py` |
+| 16 | 7 | `test_oteo_trough_width.py`, strict docs build |
