@@ -457,7 +457,11 @@ class TransverseTrough:
         z0 = self.tunnel.axis_depth
         i = np.asarray(c0 * z0 + c1 * (z0 - z), dtype=np.float64)
         r = o / i
-        gauss = self.volume_factor * np.exp(-(r**2) / 2)
+        # theta: the volume below the surface is theta V_L A; at it, V_L A.
+        theta = np.where(
+            depth <= self.depth_tolerance, 1.0, self.trough_width.depth_volume_ratio
+        )
+        gauss = theta * self.volume_factor * np.exp(-(r**2) / 2)
 
         # (d S, d u_n) / do^a dz^b at each point, for every a + b <= 3.
         derivatives: dict[tuple[int, int], tuple[FloatArray, FloatArray]] = {}

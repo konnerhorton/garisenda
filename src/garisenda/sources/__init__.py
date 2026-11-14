@@ -14,6 +14,8 @@ from garisenda.sources._trough_width import (
     TroughWidth,
     linear_trough_width,
     mair_trough_width,
+    oteo_sagaseta_trough_width,
+    oteo_trough_width,
 )
 from garisenda.sources._tunnel import IdealizedTunnel
 
@@ -30,6 +32,8 @@ __all__ = [
     "Verdict",
     "linear_trough_width",
     "mair_trough_width",
+    "oteo_sagaseta_trough_width",
+    "oteo_trough_width",
     "transverse_surface_trough",
     "transverse_trough",
 ]

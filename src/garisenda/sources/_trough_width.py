@@ -250,3 +250,209 @@ def linear_trough_width(*, trough_width_parameter: object) -> TroughWidth:
         source=LINEAR_SOURCE,
         assumptions=LINEAR_ASSUMPTIONS,
     )
+
+
+OTEO_NAME = "Oteo et al. (2003), i0 = k z0"
+OTEO_SAGASETA_NAME = "Oteo et al. (2003), i0 after Sagaseta & Oteo (1974)"
+
+OTEO_SOURCE = (
+    "Oteo Mazo, Rodríguez Ortiz & Mendaña Saavedra (2003), Sobre los sistemas "
+    "y parámetros geotécnicos de diseño en la ampliación del metro de Madrid, "
+    "Revista de Obras Públicas 3429: the trough at depth, Fig. 13, p. 61; "
+    "i0 = alpha z0, p. 59. Reprinted by Díez Rubio & Oteo Mazo (2014), "
+    "Revista de Obras Públicas 3557, Fig. 10, p. 62. Crown limit: Bracegirdle "
+    "et al. (1996), p. 660, applied by garisenda."
+)
+OTEO_SAGASETA_SOURCE = (
+    "Oteo Mazo, Rodríguez Ortiz & Mendaña Saavedra (2003), Sobre los sistemas "
+    "y parámetros geotécnicos de diseño en la ampliación del metro de Madrid, "
+    "Revista de Obras Públicas 3429: the trough at depth, Fig. 13, p. 61. "
+    "Surface width after Sagaseta & Oteo (1974), as restated by Oteo et al. "
+    "(2003), p. 59 and Díez Rubio & Oteo Mazo (2014), Revista de Obras "
+    "Públicas 3557, p. 61. Crown limit: Bracegirdle et al. (1996), p. 660, "
+    "applied by garisenda."
+)
+
+OTEO_DEPTH_EQUATIONS = (
+    "z_i = z0 + D/2",
+    "i(z) = i0 (1 - 2 z / (2 z0 + D)) = i0 (z_i - z) / z_i",
+    "c0 = i0 D / (2 z0 z_i), c1 = i0 / z_i",
+    "S(o, z) = theta(z) (Q / i) exp(-r^2 / 2), theta(z) = 1 at the surface, "
+    "theta below it",
+)
+OTEO_EQUATIONS = ("i0 = k z0", *OTEO_DEPTH_EQUATIONS)
+OTEO_SAGASETA_EQUATIONS = ("i0 = eta D (0.52 z0 / D - 0.21)", *OTEO_DEPTH_EQUATIONS)
+
+DEPTH_VOLUME_RATIO = (
+    "theta, the trough's volume below the surface as a fraction of its volume "
+    "at the surface, is a correction coefficient the source gives as 0.8-1.0 "
+    "without saying how to choose it. Pass it as a number, e.g. "
+    "depth_volume_ratio=0.9."
+)
+
+
+def _positive(name: str, value: object) -> tuple[float, InputRecord]:
+    """Record a dimensionless design judgment that must be positive and finite."""
+    magnitude, entry = record(
+        name,
+        value,
+        kind="design judgment",
+        unit="dimensionless",
+        plain_number="read as SI",
+    )
+    number = float(magnitude)
+    if not (math.isfinite(number) and number > 0):
+        raise ValueError(f"{name} must be positive and finite, not {number}.")
+    return number, entry
+
+
+def _oteo_coefficients(
+    surface_width: Callable[[float, float], float],
+) -> Callable[[float, float], tuple[float, float]]:
+    """Return Oteo et al. (2003)'s resolve, from i0(z0, D)."""
+
+    def resolve(axis_depth: float, diameter: float) -> tuple[float, float]:
+        i0 = surface_width(axis_depth, diameter)
+        invert = axis_depth + diameter / 2
+        return i0 * diameter / (2 * axis_depth * invert), i0 / invert
+
+    return resolve
+
+
+@judgments(
+    trough_width_parameter="k sets the surface trough width i0 = k z0 and "
+    "depends on the ground. Pass it as a number, e.g. "
+    "trough_width_parameter=0.5.",
+    depth_volume_ratio=DEPTH_VOLUME_RATIO,
+)
+def oteo_trough_width(
+    *, trough_width_parameter: object, depth_volume_ratio: object
+) -> TroughWidth:
+    """Return Oteo et al. (2003)'s trough width at depth, from the caller's k.
+
+    With z the depth, z0 the axis depth, D the diameter and z_i = z0 + D/2
+    the invert's depth (Oteo et al. 2003, Fig. 13, p. 61, with H = z0):
+
+    - surface width: i0 = k z0, in m, Oteo et al. (2003)'s alternative
+      i = alpha H (p. 59), with k their alpha;
+    - width at depth: i(z) = i0 (1 - 2 z / (2 z0 + D)) = i0 (z_i - z) / z_i,
+      in m, which reaches zero at the invert; as c0 z0 + c1 (z0 - z),
+      c0 = i0 D / (2 z0 z_i) and c1 = i0 / z_i;
+    - settlement: the Gaussian trough with volume V_L A at the surface and
+      theta V_L A below it, so the greatest settlement at depth is
+      delta_z,max = theta delta_0,max i0 / i_z, the paper's
+      delta_0,max (2H + D) / (2H + D - 2z) theta.
+
+    Parameters
+    ----------
+    trough_width_parameter : float
+        k, dimensionless: Oteo et al. (2003)'s alpha in i = alpha H, of the
+        order of 0.5-0.6 from Madrid measurements (p. 59). A design judgment
+        with no default. Must be positive and finite. No range is checked.
+    depth_volume_ratio : float
+        theta, dimensionless: the trough's volume below the surface as a
+        fraction of its volume at the surface, V_s,z = theta V_s,0, a
+        "correction coefficient" of 0.8-1.0 (Fig. 13). A design judgment with
+        no default, given as a plain ratio, not in percent. Must be positive
+        and finite.
+
+    Returns
+    -------
+    TroughWidth
+        Named ``"Oteo et al. (2003), i0 = k z0"``, with its two inputs
+        recorded.
+
+    Raises
+    ------
+    TypeError
+        If a judgment is missing.
+    ValueError
+        If one isn't positive and finite.
+
+    Source: Oteo Mazo, Rodríguez Ortiz & Mendaña Saavedra (2003), Revista de
+    Obras Públicas 3429, Fig. 13, p. 61 and p. 59; reprinted by Díez Rubio &
+    Oteo Mazo (2014), Revista de Obras Públicas 3557, Fig. 10, p. 62.
+    """
+    k, k_record = _positive("trough_width_parameter", trough_width_parameter)
+    theta, theta_record = _positive("depth_volume_ratio", depth_volume_ratio)
+    return TroughWidth(
+        name=OTEO_NAME,
+        resolve=_oteo_coefficients(lambda axis_depth, diameter: k * axis_depth),
+        depth_volume_ratio=theta,
+        range_flags=(),
+        crown_limit_by_garisenda=True,
+        inputs=(k_record, theta_record),
+        equations=OTEO_EQUATIONS,
+        source=OTEO_SOURCE,
+        assumptions=(),
+    )
+
+
+@judgments(
+    ground_parameter="eta sets the surface trough width "
+    "i0 = eta D (0.52 z0 / D - 0.21) and depends on the ground. Pass it as a "
+    "number, e.g. ground_parameter=1.0.",
+    depth_volume_ratio=DEPTH_VOLUME_RATIO,
+)
+def oteo_sagaseta_trough_width(
+    *, ground_parameter: object, depth_volume_ratio: object
+) -> TroughWidth:
+    """Return Oteo et al. (2003)'s trough width at depth, i0 after Sagaseta & Oteo.
+
+    As `oteo_trough_width`, with the surface width of Sagaseta & Oteo (1974),
+    as restated by Oteo et al. (2003, p. 59) and Díez Rubio & Oteo (2014,
+    p. 61), with H = z0 the axis depth:
+
+    - surface width: i0 = eta D (0.52 z0 / D - 0.21), in m, positive for
+      every buried tunnel (z0 / D > 0.404);
+    - width at depth: i(z) = i0 (z_i - z) / z_i, z_i = z0 + D/2, so
+      c0 = i0 D / (2 z0 z_i) and c1 = i0 / z_i (Oteo et al. 2003, Fig. 13);
+    - settlement: volume V_L A at the surface and theta V_L A below it.
+
+    Parameters
+    ----------
+    ground_parameter : float
+        eta, dimensionless: 0.75-1.25 (Oteo et al. 2003, p. 59), from 0.75 in
+        Madrid's Quaternary ground to 1.25 in its peñuelas and gypsum (Díez
+        Rubio & Oteo 2014, p. 61). A design judgment with no default. Must be
+        positive and finite.
+    depth_volume_ratio : float
+        theta, dimensionless, as for `oteo_trough_width`: 0.8-1.0 (Fig. 13),
+        a plain ratio. A design judgment with no default. Must be positive
+        and finite.
+
+    Returns
+    -------
+    TroughWidth
+        Named ``"Oteo et al. (2003), i0 after Sagaseta & Oteo (1974)"``, with
+        its two inputs recorded.
+
+    Raises
+    ------
+    TypeError
+        If a judgment is missing.
+    ValueError
+        If one isn't positive and finite.
+
+    Source: Oteo Mazo, Rodríguez Ortiz & Mendaña Saavedra (2003), Revista de
+    Obras Públicas 3429, Fig. 13, p. 61 and p. 59; Díez Rubio & Oteo Mazo
+    (2014), Revista de Obras Públicas 3557, p. 61; after Sagaseta & Oteo
+    (1974), not yet read.
+    """
+    eta, eta_record = _positive("ground_parameter", ground_parameter)
+    theta, theta_record = _positive("depth_volume_ratio", depth_volume_ratio)
+    return TroughWidth(
+        name=OTEO_SAGASETA_NAME,
+        resolve=_oteo_coefficients(
+            lambda axis_depth, diameter: (
+                eta * diameter * (0.52 * axis_depth / diameter - 0.21)
+            )
+        ),
+        depth_volume_ratio=theta,
+        range_flags=(),
+        crown_limit_by_garisenda=True,
+        inputs=(eta_record, theta_record),
+        equations=OTEO_SAGASETA_EQUATIONS,
+        source=OTEO_SAGASETA_SOURCE,
+        assumptions=(),
+    )

@@ -250,7 +250,7 @@ V_L A = 0.28274334 m²/m. For k = 0.5: i₀ = 10 m, δ₀,max = 0.011279827 m. F
    V_L A = 0.25446900 below, to 1e-9 relative.
 5. **The width reaches zero at the invert:** `TroughWidth.at` for Oteo's methods gives i = 0 at z = z₀ + D/2 and i₀ at z
    = 0, and (c₀, c₁) = (i₀ D/(2 z₀ z_i), i₀/z_i): for k = 0.5, (0.065217391, 0.43478261).
-6. **Horizontal movement:** u_n = −o S/(z_i − z), z_i = 23 m, for k = 0.5: −0.0046712031 at (o, z) = (5, 10);
+6. **Horizontal movement:** u_n = −o S/(z_i − z), z_i = 23 m, for k = 0.5: −0.0046712030 at (o, z) = (5, 10);
    −0.0051668491 at (5, 17); −0.00021566160 at (10, 16); for η = 1.0, −0.0047315186 at (5, 10). Zero over the axis.
    Constant volume: du_n/do + dS/dz = 0 from the exact derivatives at z = 5 and 12 m, o = ±3 and ±8 m, to 1e-12 of S/i.
 7. **Derivatives:** the gradient, Hessian and third derivative of settlement and horizontal movement match central
@@ -314,11 +314,12 @@ A refactor, no behavior change; `linear_trough_width` stays until step 7.
   sources (Oteo et al. 2003, Fig. 13 p. 61 and p. 59; Díez Rubio & Oteo 2014, p. 61 for η) as in the spec.
 - `_transverse_trough.py`, `_movement`: θ(z) = 1 where depth ≤ `DEPTH_TOLERANCE`, else `depth_volume_ratio`,
   multiplied into `gauss` (so settlement, u_n and every derivative carry it).
-- `src/garisenda/sources/__init__.py`: export both.
+- `src/garisenda/sources/__init__.py`: export both; `docs/site/reference/sources.md` lists them (a test checks every
+  public name has a reference entry).
 - Tests, new `tests/sources/test_oteo_trough_width.py`: criteria 1, 2 (golden tables), 3 (step: z = 0 vs
   `transverse_surface_trough` on displacement[:, 2] and gradient[:, :, :2]; u_n −0.0021640027; z = 2 mm and 0.5 mm),
-  4 (volume by `np.trapz` over ±10 i, numpy 1.26), 5 (`at` and `coefficients`), 6 (u_n goldens, zero over the axis,
-  du_n/do + dS/dz = 0), 7 (gradient/Hessian/third vs central differences, and θ × the same-(c₀, c₁) field), 8 (45° level
+  4 (volume by the trapezoid rule by hand over ±10 i: `np.trapz` is gone from numpy 2.4), 5 (`at` and
+  `coefficients`), 6 (u_n goldens, zero over the axis, du_n/do + dS/dz = 0), 7 (gradient/Hessian/third vs central differences, and θ × the same-(c₀, c₁) field), 8 (45° level
   segment and the changing-depth segment, `evaluate` and `critical_distances`), 13 (missing → `TypeError` naming it;
   0, −1, inf, nan → `ValueError`), 15 (`tests/test_sweep.py`: sweeps over `trough_width_parameter` and
   `depth_volume_ratio` replace the linear k sweep). Goldens via a `golden()` helper (tolerance 1e-9 + half a unit in the
