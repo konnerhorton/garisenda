@@ -175,13 +175,13 @@ The intent was drafted twice on 2026-11-14; decisions 4–10 come from the secon
    ∂ᵃ⁻ʲ∂ᵇ⁻ᵏB · ∂ʲ∂ᵏE, for a + b ≤ 3. The 3D tensors are assembled from these (o, z) derivatives exactly as the
    transverse trough's are, through the offset's gradient (n_x, n_y, 0) and depth's (0, 0, 1). The docstring states the
    rule; it is garisenda's derivation, not the paper's.
-4. **The width i_w** (intent decision 8, and settles "Eq. 9's width when β ≠ 45°"): i_w = 1.15 R (H/2R)^0.9 · L/(H + R),
-   which is Eq. 9 at β = 45°. Agreed by the user, 2026-11-14: scaling by L/(H + R) is garisenda's, so the width follows the decay length
-   that β sets; without it, β < 45° would keep a width narrower than its trough, and `feature_length` would sample too
-   coarsely. The same at every depth. Stated as an assumption: "The trough width i, used for sampling, the trough's
-   extent and the figure, is Loganathan & Poulos (1998)'s Eq. 9, a fit to their surface trough, scaled by
-   (H cot β + R)/(H + R) by garisenda; it isn't the inflection point of the trough at depth." Exposed as
-   `width_at(depth)`, which returns i_w at any depth.
+4. **The width i_w** (intent decision 8, and settles "Eq. 9's width when β ≠ 45°"):
+   i_w = 1.15 R (H/2R)^0.9 · L/(H + R), which is Eq. 9 at β = 45°. Agreed by the user, 2026-11-14: scaling by
+   L/(H + R) is garisenda's, so the width follows the decay length that β sets; without it, β < 45° would keep a width
+   narrower than its trough, and `feature_length` would sample too coarsely. The same at every depth. Stated as an
+   assumption: "The trough width i, used for sampling, the trough's extent and the figure, is Loganathan & Poulos
+   (1998)'s Eq. 9, a fit to their surface trough, scaled by (H cot β + R)/(H + R) by garisenda; it isn't the
+   inflection point of the trough at depth." Exposed as `width_at(depth)`, which returns i_w at any depth.
 5. **`feature_length`** is the smaller of i_w and the segment's least distance from the tunnel's axis in the
    cross-section, min over the segment of √(o² + (z − H)²), found in closed form (o and z are linear in distance along
    it). Near the bore the field changes over that distance, not over i_w. It is at least R for a segment that doesn't
@@ -194,9 +194,9 @@ The intent was drafted twice on 2026-11-14; decisions 4–10 come from the secon
    - Every point is `within`, with one `within` flag on every point: "Loganathan & Poulos (1998) state no range of
      depth, ground loss or H/D; their five cases have H/D from 1.25 to 7.10 and equivalent ground loss from 0.8 % to
      13.7 %."
-   - Agreed by the user, 2026-11-14 (settles "H/D outside the cases' range"): no flag outside the cases' H/D. The paper doesn't state its
-     cases as limits, and SPEC §5.2's `marginal` needs a margin a source gives. The range is in the flag's text and the
-     docstring. Rejected: `marginal` outside 1.25–7.10 (the first intent's proposal).
+   - Agreed by the user, 2026-11-14 (settles "H/D outside the cases' range"): no flag outside the cases' H/D. The
+     paper doesn't state its cases as limits, and SPEC §5.2's `marginal` needs a margin a source gives. The range is
+     in the flag's text and the docstring. Rejected: `marginal` outside 1.25–7.10 (the first intent's proposal).
    - Points inside the bore (o² + (z − H)² < R²) and above the surface raise, as for the transverse trough.
    - **Assumptions:** clay, undrained and short term, with ovalization neglected (δ = 0, p. 849); less satisfactory for
      layered and sandy ground than for uniform clay (p. 854); ε₀ is a ground loss at the tunnel, not the surface volume
@@ -300,3 +300,90 @@ a = 1.38/529 = 0.0026086957, b = 0.69/400 = 0.001725, κ = 1.
 16. **Sweep:** `gs.sweep` over `equivalent_ground_loss` and over `poisson_ratio` records each value as used.
 17. **Segments at any angle:** on a level segment at z = 10 m at 45° to the tunnel, the movement at the point with
     o = 5 m is (S, u_n) = (0.0094293153, −0.0027243009), with u_n split into x and y by the tunnel's normal.
+
+## Plan
+
+Sessions: steps 1–5 Opus, 6–7 Sonnet (new session), 8 Opus (new session). Each step green on
+`uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest` before its commit.
+
+### 1. `loganathan-poulos: share the section's derivative tensors` (Opus)
+A refactor, no behavior change.
+- New `src/garisenda/sources/_section.py`: `section_tensors(derivatives, normal) -> tuple[FloatArray, ...]`, the
+  `tensor(order)` closure moved out of `TransverseTrough._movement`: from the (o, z) partials {(a, b): (S, u_n)} for
+  a + b ≤ 3 and the tunnel's normal, the displacement, gradient, Hessian and third derivative, shapes (N, 3, 3, ...).
+- `src/garisenda/sources/_transverse_trough.py`: `_movement` calls it.
+- Tests: the existing trough tests pass unchanged.
+
+### 2. `loganathan-poulos: add Loganathan & Poulos's field` (Opus)
+- New `src/garisenda/sources/_loganathan_poulos.py`: `loganathan_poulos(tunnel, *, equivalent_ground_loss,
+  poisson_ratio, limit_angle)` with `@judgments`; `record()` for each (ε₀: design judgment, dimensionless,
+  `plain_number="refuse"`; ν: ground parameter, dimensionless, "read as SI"; β: design judgment, unit radian,
+  `plain_number="refuse"`), range checks raising `ValueError` (spec decision 1). A frozen dataclass
+  `LoganathanPoulos` holding the tunnel, ε₀, ν, β, L, a, b, i_w, the records, method and assumptions.
+- `evaluate`: `read_points`, `station_offset`, `check_outside_bore`, then `_movement(o, z)`: B_S and B_X and their
+  (o, z) partials to the third from the complex terms (spec decision 3), the separable p_j(o; a) p_k(z; b), Leibniz's
+  rule, times R² ε₀; then `section_tensors`. Module constants for the rule's tables, each commented with what it is.
+- `width_at(depth)` (i_w, spec decision 4) and `surface_volume_loss` (spec decision 12, `math.erfc`).
+- Docstring: Eqs. 10 and 12 as printed, the exponent with H cot β + R, Eq. 8's misprint, the derivative rule as
+  garisenda's, ε₀ against the surface volume, the cases' range; sources cited to page and equation.
+- `src/garisenda/sources/__init__.py`: export `loganathan_poulos` and `LoganathanPoulos`;
+  `docs/site/reference/sources.md` lists them (a test checks every public name has an entry).
+- Tests, new `tests/sources/test_loganathan_poulos.py`: criteria 1, 2, 3, 5, 9, 11, 17, with a `golden()` helper (1e-9
+  relative plus half a unit in the 8th figure); volume by the trapezoid rule by hand (no `np.trapz`). New
+  `tests/sources/test_loganathan_poulos_properties.py`: criterion 4 (the two hand derivatives; central differences on
+  every component at the listed points and with ν = 0.3, β = 30°; symmetry).
+
+### 3. `loganathan-poulos: find its critical distances, feature length and extent` (Opus)
+- `_loganathan_poulos.py`: `feature_length` (spec decision 5: the least of √(o² + (z − H)²) on the segment in closed
+  form, clamped to it, against i_w), `trough_extent` (decision 6, `read_multiple`, `offset_extent` with m i_w, no level
+  check) and `critical_distances` (decision 7, `find_critical_distances` at 1/8 and 1e-9 m).
+- Tests: criteria 6, 7, 8 in `test_loganathan_poulos.py` (8 against dense sampling, as `tests/sources/test_critical.py`
+  does).
+
+### 4. `loganathan-poulos: flag its range, record its assumptions and add the presets` (Opus)
+- `_loganathan_poulos.py`: the `within` flag on every point (spec decision 8, with the cases' H/D and ε₀ ranges); the
+  assumptions (decision 8's list, the width's, and the surface volume line of decision 12, formatted from the inputs);
+  the method record citing Eqs. 6, 10 and 12.
+- `src/garisenda/presets.py`: `clay_limit_angle()` and `undrained_poisson_ratio()` (spec decision 9), each a `Preset`
+  with its source and caveat; `docs/site/reference/presets.md` lists them.
+- Tests: criteria 10, 15 in `test_loganathan_poulos.py`; 12 in `tests/test_presets.py` and
+  `test_loganathan_poulos.py` (records and caveats on a result); `tests/test_published_text.py` passes.
+
+### 5. `loganathan-poulos: refuse mixing it in a superposition, and run the checks on it` (Opus)
+- `src/garisenda/sources/_superposition.py`: `superpose` raises `TypeError` when its sources, looking through nested
+  superpositions, include a `LoganathanPoulos` and any other kind, naming both (spec decision 10).
+- Tests: criterion 13 in `tests/sources/test_superposition.py`; 14's checks (`check_continuous_pipe`,
+  `check_jointed_pipe`, `check_building` at z = 10 m perpendicular and at 45°, and at z = 20 m beside the bore) in
+  `test_loganathan_poulos.py`; 16 in `tests/test_sweep.py`.
+
+### 6. `loganathan-poulos: draw it on the cross-section` (Sonnet)
+- `src/garisenda/plot/_cross_section.py`: a `LoganathanPoulos` is drawn at the utility's depth, as a trough at depth is
+  (`deep`); `_width` returns i_w for the reach; the ±i marks (`gid="inflection"`) are drawn only for the Gaussian
+  sources (spec decision 11). Its docstring says so.
+- Tests: criterion 14's figure part in `tests/plot/test_cross_section.py` (no `inflection` artist; the x range reaches
+  3 i_w either side; the panel says the depth).
+
+### 7. `loganathan-poulos: document the method` (Sonnet)
+- `docs/site/guides/below-the-surface.md`: a section on Loganathan & Poulos's method: its inputs (ε₀ isn't the volume
+  loss, with Eq. 2 for g), the presets, no crown limit, heave below the invert, horizontal movement as published, and
+  not mixing it with the Gaussian troughs. Its example in `docs/site/examples/below-the-surface.py`: a pipe at 20 m,
+  beside the bore, below the crown, with its cross-section figure.
+- Tests: the docs examples run (`tests/docs`), and the strict docs build is clean.
+
+### 8. `loganathan-poulos: close out` (Opus)
+- `CHANGELOG.md` Unreleased: Added the source and the two presets; Changed, `gs.superpose` refuses mixing it.
+- `STATUS.md` (done; next TODO #31); `SPEC.md` re-checked against what shipped (§2.5, §3, §4, §13 Q2); `docs/TODO.md`
+  #3 and #31.
+- Look at the guide's figures against the spec. Full CI, Python 3.13 and 3.14, lowest-direct, strict docs build. Merge
+  `--no-ff` after approval.
+
+### Criteria → tests
+| Criterion | Step | Where |
+|---|---|---|
+| 1–3, 5, 9, 11, 17 | 2 | `tests/sources/test_loganathan_poulos.py` |
+| 4 | 2 | `tests/sources/test_loganathan_poulos_properties.py` |
+| 6–8 | 3 | `test_loganathan_poulos.py` |
+| 10, 12, 15 | 4 | `test_loganathan_poulos.py`, `tests/test_presets.py`, `tests/test_published_text.py` |
+| 13 | 5 | `tests/sources/test_superposition.py` |
+| 14 (checks), 16 | 5 | `test_loganathan_poulos.py`, `tests/test_sweep.py` |
+| 14 (figure) | 6 | `tests/plot/test_cross_section.py` |
