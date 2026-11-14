@@ -113,3 +113,9 @@ From a whole-package review at `dc59a48` for whether an AI agent can use garisen
 ### 30. Math not rendered by the local server · Claude · SPEC §12.3
 - The getting-started page's display equation renders on GitHub Pages but not under `zensical serve`. Find why (the MathJax setup in `docs/site/javascripts/mathjax.js` and instant navigation's `document$` are the first suspects).
 
+## Trough methods (2026-11-14)
+
+### 31. Horizontal movement, across all methods · You and Claude · SPEC §3, §7, §10
+- **Why:** each method handles horizontal movement differently, and the checks depend on it (a continuous pipe's axial strain, a jointed pipe's pull-out, a building's horizontal strain). Today: the Gaussian trough derives it from constant volume (Taylor 1995), toward a point below the axis for Mair's width; Oteo (2003) gives none, and constant volume fails when θ < 1, so the Oteo unit reports it as not given and flags it (`docs/work/oteo-trough-width.md`, decision 5); Loganathan & Poulos (1998) give their own closed form (Eq. 12); Bracegirdle et al. (1996)'s Eq. 3, movement toward the axis, waits on #4; in sands, movement toward the axis may underestimate it near the trough's edge (#3).
+- **Open, for a unit of its own:** whether horizontal movement is a named method chosen separately from the vertical one (required, no default, SPEC §2.3), and which methods are offered; what a result and each check do when a source doesn't give it; whether a source with no horizontal movement can be combined with one that has it by superposition; how far the perpendicular-pipe bound (#10) holds for each.
+- **Trigger:** after the Oteo and Loganathan & Poulos units, before M5.
