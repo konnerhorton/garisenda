@@ -732,3 +732,57 @@ def test_a_building_check_sweep_row_equals_a_direct_call():
     assert str(table["damage_category_category"].dtype) == "Int64"
     assert table["damage_category_passes"].tolist() == [True, True, False]
     assert table.attrs["units"]["damage_category"] == "dimensionless"
+
+
+# loganathan-poulos, criterion 16: sweeps of its inputs
+
+
+def loganathan_poulos_profile(equivalent_ground_loss, poisson_ratio):
+    tunnel = gs.sources.IdealizedTunnel(
+        reference_point=(0, 0), azimuth=0 * u.degree, diameter=6.0, axis_depth=20.0
+    )
+    source = gs.sources.loganathan_poulos(
+        tunnel,
+        equivalent_ground_loss=equivalent_ground_loss,
+        poisson_ratio=poisson_ratio,
+        limit_angle=45 * u.degree,
+    )
+    utility = gs.utilities.perpendicular_utility(
+        tunnel,
+        utility_id="W-1",
+        station=50,
+        start_offset=-30,
+        end_offset=30,
+        depth=0,
+        elevation_reference="axis",
+        diameter=0.3,
+    )
+    return gs.movement_profile(utility, source, spacing=2.5)
+
+
+def test_a_sweep_of_the_equivalent_ground_loss():
+    def run(equivalent_ground_loss):
+        return loganathan_poulos_profile(equivalent_ground_loss, 0.5)
+
+    values = [0.5, 1.0, 2.0] * u.percent
+    table = gs.sweep(run, vary={"equivalent_ground_loss": list(values)})
+    assert list(table["error"]) == [None] * 3
+    np.testing.assert_allclose(table["equivalent_ground_loss"], [0.005, 0.01, 0.02])
+    # S_max = 4 (1 - nu) R^2 eps0 / H over the axis at the surface, by hand.
+    np.testing.assert_allclose(
+        table["largest_settlement"], [0.0045, 0.009, 0.018], rtol=1e-12
+    )
+    fixed = {entry["name"]: entry for entry in table.attrs["fixed_inputs"]}
+    assert fixed["poisson_ratio"]["magnitude"] == 0.5
+
+
+def test_a_sweep_of_poissons_ratio():
+    def run(poisson_ratio):
+        return loganathan_poulos_profile(1 * u.percent, poisson_ratio)
+
+    table = gs.sweep(run, vary={"poisson_ratio": [0.3, 0.4, 0.5]})
+    assert list(table["error"]) == [None] * 3
+    np.testing.assert_allclose(table["poisson_ratio"], [0.3, 0.4, 0.5])
+    np.testing.assert_allclose(
+        table["largest_settlement"], [0.0126, 0.0108, 0.009], rtol=1e-12
+    )

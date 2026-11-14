@@ -10,7 +10,7 @@ from decimal import Decimal
 
 import numpy as np
 import pytest
-from doubles import eight_functions
+from doubles import building_check, continuous_check, eight_functions, jointed_check
 
 import garisenda as gs
 
@@ -530,3 +530,98 @@ def test_the_assumptions():
         "Plane strain",
     ):
         assert part in text
+
+
+# Criterion 14: the checks work on the source, with their figures
+
+
+def level_asset_vertices(angle, near=-30.0, far=30.0):
+    """Plan ends of a level asset at an angle to the tunnel's normal.
+
+    The ends are at distances `near` and `far` from the point over the axis.
+    """
+    t, n = np.array(tunnel().tangent), np.array(tunnel().normal)
+    a = math.radians(angle)
+    direction = math.cos(a) * n + math.sin(a) * t
+    return near * direction, far * direction
+
+
+def pipe(angle, depth=10.0, near=-30.0, far=30.0):
+    start, end = level_asset_vertices(angle, near, far)
+    return gs.utilities.Utility(
+        utility_id="W-1", vertices=[(*start, depth), (*end, depth)], diameter=0.3
+    )
+
+
+def wall(angle):
+    start, end = level_asset_vertices(angle)
+    return gs.buildings.Building(
+        building_id="B-1",
+        vertices=[tuple(start), tuple(end)],
+        foundation_depth=10.0,
+        height=8.0,
+    )
+
+
+ASSETS = {
+    "perpendicular at 10 m": lambda: pipe(0.0),
+    "45 degrees at 10 m": lambda: pipe(45.0),
+    # Beside the bore, below the crown, from 4 m off the axis outward.
+    "beside the bore at 20 m": lambda: pipe(0.0, depth=20.0, near=4.0, far=40.0),
+    "45 degrees beside the bore": lambda: pipe(45.0, depth=20.0, near=6.0, far=40.0),
+}
+CHECKS = [
+    (asset, run) for asset in ASSETS for run in ("continuous pipe", "jointed pipe")
+] + [("wall perpendicular", "building"), ("wall at 45 degrees", "building")]
+RUNS = {
+    "continuous pipe": continuous_check,
+    "jointed pipe": jointed_check,
+    "building": building_check,
+}
+WALLS = {
+    "wall perpendicular": lambda: wall(0.0),
+    "wall at 45 degrees": lambda: wall(45.0),
+}
+
+
+@pytest.mark.parametrize(("asset", "check"), CHECKS)
+def test_the_checks_work(asset, check):
+    import matplotlib as mpl
+    import matplotlib.pyplot as plt
+
+    field = source()
+    make = ASSETS.get(asset) or WALLS[asset]
+    profile = gs.movement_profile(make(), field, spacing=1.0)
+    assert profile.validity == "within"
+    result = RUNS[check](profile)
+    checks = result.checks.set_index("check")
+    assert len(checks)
+    # Beside the bore, a pipe on one side of the axis is in tension only, so
+    # axial compression has no value of its sign: NaN, and it passes, as the
+    # checks document.
+    missing = checks.index[checks["value"].isna()].tolist()
+    assert missing == (["axial_compression"] if "bore" in asset else [])
+    assert all(checks.loc[name, "passes"] for name in missing)
+    # The building method's own range (z_f/z0 < 0.2) is the check's, not the
+    # source's; the source flags nothing worse than within.
+    if check != "building":
+        assert result.validity == "within"
+    assert all(
+        flag.verdict == "within"
+        for flag in result.warnings
+        if "Loganathan" in flag.reason
+    )
+    before = dict(mpl.rcParams)
+    fig, axs = gs.plot.profile(result)
+    assert dict(mpl.rcParams) == before
+    assert all(any(line.get_gid() for line in ax.get_lines()) for ax in np.ravel(axs))
+    plt.close(fig)
+
+
+def test_the_surface_volume_assumption_is_in_the_result():
+    field = source()
+    result = continuous_check(gs.movement_profile(pipe(0.0), field, spacing=1.0))
+    assert any(
+        text.startswith("The surface settlement volume is 0.844 %")
+        for text in result.assumptions
+    )

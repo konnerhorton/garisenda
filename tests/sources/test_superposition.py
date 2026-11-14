@@ -496,3 +496,65 @@ def test_oteo_troughs_flags_come_from_each_source():
     (flag,) = movement.flags
     assert flag.source == "south"
     assert flag.reason.startswith("ground_parameter = 1.3 is outside")
+
+
+# loganathan-poulos, criterion 13: no mixing with the Gaussian troughs
+
+
+def loganathan_poulos(tunnel):
+    return gs.sources.loganathan_poulos(
+        tunnel,
+        equivalent_ground_loss=1 * u.percent,
+        poisson_ratio=0.5,
+        limit_angle=45 * u.degree,
+    )
+
+
+def gaussian_troughs(tunnel):
+    return {
+        "surface": trough(tunnel),
+        "at depth": gs.sources.transverse_trough(
+            tunnel,
+            volume_loss=1 * u.percent,
+            trough_width=gs.sources.mair_trough_width(),
+        ),
+    }
+
+
+@pytest.mark.parametrize("kind", ["surface", "at depth"])
+def test_loganathan_poulos_with_a_gaussian_trough_raises(kind):
+    north = north_tunnel()
+    south = north.parallel(offset=15, diameter=6, axis_depth=20)
+    other = gaussian_troughs(south)[kind]
+    with pytest.raises(TypeError, match="ground-loss inputs mean different") as e:
+        gs.superpose(north=loganathan_poulos(north), south=other)
+    message = str(e.value)
+    assert "north (Loganathan & Poulos (1998))" in message
+    assert f"south ({other.method[0].name})" in message
+
+
+def test_mixing_is_found_through_a_nested_superposition():
+    north = north_tunnel()
+    south = north.parallel(offset=15, diameter=6, axis_depth=20)
+    east = north.parallel(offset=40, diameter=6, axis_depth=20)
+    pair = gs.superpose(north=trough(north), south=trough(south))
+    with pytest.raises(TypeError, match=r"east \(Loganathan .* pair\.north"):
+        gs.superpose(pair=pair, east=loganathan_poulos(east))
+
+
+def test_two_loganathan_poulos_sources_add():
+    north = north_tunnel()
+    south = north.parallel(offset=15, diameter=6, axis_depth=20)
+    first, second = loganathan_poulos(north), loganathan_poulos(south)
+    both = gs.superpose(north=first, south=second)
+    x = np.array([-10.0, 0.0, 7.5, 15.0, 30.0])
+    y = np.full(x.shape, 5.0)
+    depth = np.array([0.0, 10.0, 5.0, 12.0, 25.0])
+    total = both.evaluate(x=x, y=y, depth=depth)
+    a = first.evaluate(x=x, y=y, depth=depth)
+    b = second.evaluate(x=x, y=y, depth=depth)
+    for name in ("displacement", "gradient", "hessian", "third_derivative"):
+        np.testing.assert_allclose(
+            getattr(total, name), getattr(a, name) + getattr(b, name), rtol=1e-14
+        )
+    assert ASSUMPTION in both.assumptions

@@ -71,3 +71,51 @@ def eight_functions(source, distance, start, end):
     values = np.concatenate([orders[0], orders[1], orders[2][:, 1:]], axis=1)
     order = np.array([0, 0, 0, 1, 1, 1, 2, 2])
     return values, np.array(scales)[order]
+
+
+STRAIN_LIMIT = gs.units.Quantity(1000, "µε")
+
+
+def continuous_check(profile):
+    """check_continuous_pipe, greenfield, with 1000 ue strain limits."""
+    return gs.check_continuous_pipe(
+        profile,
+        interval=1.0,
+        interaction="greenfield",
+        tensile_strain_limit=STRAIN_LIMIT,
+        compressive_strain_limit=STRAIN_LIMIT,
+        bending_strain_limit=STRAIN_LIMIT,
+        radius_of_curvature_limit=1000 * gs.units.m,
+    )
+
+
+def jointed_check(profile):
+    """check_jointed_pipe on 4 m spun grey iron, with Table 2's water-main limits."""
+    return gs.check_jointed_pipe(
+        profile,
+        pipe_lengths={("spun_grey_iron", 0.3): 4.0},
+        pipe_type="spun_grey_iron",
+        interaction="greenfield",
+        joint_rotation_limit=1.5 * gs.units.degree,
+        joint_pullout_limit=15 * gs.units.mm,
+        tensile_strain_limit=STRAIN_LIMIT,
+        compressive_strain_limit=STRAIN_LIMIT,
+        bending_strain_limit=STRAIN_LIMIT,
+        radius_of_curvature_limit=1000 * gs.units.m,
+    )
+
+
+def building_check(profile):
+    """check_building with the presets, a Timoshenko beam and no cut-off."""
+    limits = gs.presets.preliminary_assessment_limits()
+    return gs.check_building(
+        profile,
+        beam_method=gs.buildings.timoshenko_beam(),
+        youngs_to_shear_modulus_ratio=2.6,
+        category_limits=gs.presets.damage_categories(),
+        cutoff=gs.buildings.no_cutoff(),
+        settlement_limit=limits.settlement,
+        slope_limit=limits.slope,
+        acceptable_category=2,
+        interaction="greenfield",
+    )

@@ -12,6 +12,7 @@ import numpy.typing as npt
 
 from garisenda._inputs import InputRecord, record
 from garisenda.sources._critical import find_critical_distances
+from garisenda.sources._loganathan_poulos import LoganathanPoulos
 from garisenda.sources._movement import VERDICTS, MethodRecord, Movement, Source
 from garisenda.sources._tunnel import IdealizedTunnel
 
@@ -92,7 +93,12 @@ def superpose(*arguments: object, **sources: object) -> "Superposition":
     ------
     TypeError
         If a source is given by position, fewer than two are given, a name
-        isn't an identifier, or a value isn't a source.
+        isn't an identifier, or a value isn't a source. If the sources,
+        looking through nested superpositions, include a
+        `garisenda.sources.loganathan_poulos` source and any other kind: its
+        equivalent ground loss is a ground loss at the tunnel, while a
+        Gaussian trough's volume loss is its surface volume, so the two
+        inputs mean different things.
     ValueError
         If a source is named ``utility``, whose inputs would share names with
         a movement profile's utility inputs. If the inputs are inconsistent: two
@@ -166,6 +172,7 @@ def superpose(*arguments: object, **sources: object) -> "Superposition":
             raise TypeError(f"{name} isn't a source: it has no {', '.join(missing)}.")
     # Each value was checked above to have every attribute of a source.
     named = {name: cast(Source, value) for name, value in sources.items()}
+    _check_kinds(named)
 
     inputs = [
         replace(entry, name=f"{name}.{entry.name}")
@@ -201,6 +208,35 @@ def superpose(*arguments: object, **sources: object) -> "Superposition":
         inputs=tuple(inputs),
         method=(*methods, METHOD),
         assumptions=(*assumptions, ASSUMPTION),
+    )
+
+
+def _leaves(
+    named: Mapping[str, Source], prefix: str = ""
+) -> Iterator[tuple[str, Source]]:
+    """Yield every source that isn't a superposition, by its dotted name."""
+    for name, source in named.items():
+        if isinstance(source, Superposition):
+            yield from _leaves(source.sources, f"{prefix}{name}.")
+        else:
+            yield f"{prefix}{name}", source
+
+
+def _check_kinds(named: Mapping[str, Source]) -> None:
+    """Raise if a Loganathan & Poulos source is mixed with any other kind."""
+    leaves = list(_leaves(named))
+    theirs = [(name, s) for name, s in leaves if isinstance(s, LoganathanPoulos)]
+    others = [(name, s) for name, s in leaves if not isinstance(s, LoganathanPoulos)]
+    if not (theirs and others):
+        return
+    (name, _), (other_name, other) = theirs[0], others[0]
+    kind = other.method[0].name if other.method else type(other).__name__
+    raise TypeError(
+        f"{name} (Loganathan & Poulos (1998)) can't be superposed with "
+        f"{other_name} ({kind}): their ground-loss inputs mean different "
+        "things. Loganathan & Poulos's equivalent ground loss is a ground loss "
+        "at the tunnel; a Gaussian trough's volume loss is the volume of its "
+        "surface trough. Use the same kind of source for every tunnel."
     )
 
 
