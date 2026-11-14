@@ -26,14 +26,23 @@ __all__ = [
     "Preset",
     "StrainLimits",
     "cast_iron_joint_limits",
+    "clay_limit_angle",
     "damage_categories",
     "grey_iron_tensile_strain_limit",
     "iron_strain_limits",
     "preliminary_assessment_limits",
+    "undrained_poisson_ratio",
     "youngs_to_shear_modulus_ratio",
 ]
 
 BRACEGIRDLE = "Bracegirdle et al. (1996)"
+LOGANATHAN_POULOS = "Loganathan & Poulos (1998)"
+
+CLAY_LIMIT_ANGLE_CAVEAT = (
+    "beta is about 45 deg for soft to stiff clays, from Cording & Hansmire "
+    "(1975)'s observations, which haven't been read."
+)
+UNDRAINED_POISSON_RATIO_CAVEAT = "For saturated clays under undrained conditions."
 
 TABLE_2_CAVEAT = (
     "Table 2 is Attewell et al. (1986)'s guidance for cast iron mains, as "
@@ -556,4 +565,50 @@ def preliminary_assessment_limits() -> PreliminaryLimits:
     return PreliminaryLimits(
         settlement=Preset(_quantity(10, "mm"), source, caveats),
         slope=Preset(_quantity(2, "mm/m"), source, caveats),
+    )
+
+
+def clay_limit_angle() -> Preset:
+    """Return the limit angle beta for clay, 45 deg.
+
+    Loganathan & Poulos (1998), Analytical prediction for tunneling-induced
+    ground movements in clays, p. 848: the limit of the ground loss is a
+    wedge from the tunnel's springline at beta = 45 deg from the horizontal
+    "for soft to stiff clays", after Cording & Hansmire (1975). Pass it as
+    ``limit_angle`` to `garisenda.sources.loganathan_poulos`.
+
+    Caveat, added to the result's assumptions: Cording & Hansmire (1975)
+    hasn't been read.
+
+    Returns
+    -------
+    Preset
+        beta, 45 deg.
+    """
+    source = (
+        f"gs.presets.clay_limit_angle(): {LOGANATHAN_POULOS}, p. 848, after "
+        "Cording & Hansmire (1975)"
+    )
+    return Preset(_quantity(45.0, "degree"), source, (CLAY_LIMIT_ANGLE_CAVEAT,))
+
+
+def undrained_poisson_ratio() -> Preset:
+    """Return Poisson's ratio for saturated clay under undrained conditions, 0.5.
+
+    Loganathan & Poulos (1998), Analytical prediction for tunneling-induced
+    ground movements in clays, p. 854: Poisson's ratio "may be taken to be
+    0.5 for saturated clays under undrained conditions". Pass it as
+    ``poisson_ratio`` to `garisenda.sources.loganathan_poulos`.
+
+    Caveat, added to the result's assumptions: it is for saturated clays
+    under undrained conditions.
+
+    Returns
+    -------
+    Preset
+        nu, 0.5, dimensionless.
+    """
+    source = f"gs.presets.undrained_poisson_ratio(): {LOGANATHAN_POULOS}, p. 854"
+    return Preset(
+        _quantity(0.5, "dimensionless"), source, (UNDRAINED_POISSON_RATIO_CAVEAT,)
     )

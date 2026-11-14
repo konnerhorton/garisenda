@@ -9,7 +9,7 @@ import numpy.typing as npt
 
 from garisenda._inputs import InputRecord, judgments, preset_caveats, record
 from garisenda.sources._critical import find_critical_distances
-from garisenda.sources._movement import MethodRecord, Movement
+from garisenda.sources._movement import Flag, MethodRecord, Movement
 from garisenda.sources._section import SectionDerivatives, section_tensors
 from garisenda.sources._segment import (
     check_outside_bore,
@@ -94,6 +94,13 @@ ASSUMPTIONS = (
     "Plane strain in a section perpendicular to the tunnel: the face has long "
     "passed and the longitudinal trough is not considered.",
 )
+
+RANGE = (
+    "Loganathan & Poulos (1998) state no range of depth, ground loss or H/D; "
+    "their five cases have H/D from 1.25 to 7.10 and equivalent ground loss "
+    "from 0.8 % to 13.7 %."
+)
+RANGE_LIMIT = "none stated by Loganathan & Poulos (1998)"
 
 SURFACE_VOLUME = (
     "The surface settlement volume is {volume:.3g} % of the tunnel's area, "
@@ -407,7 +414,9 @@ class LoganathanPoulos:
         -------
         Movement
             Displacement (u_x, u_y, settlement) in m, its gradient, Hessian and
-            third derivative, a verdict per point and the flags.
+            third derivative, a verdict per point and the flags. Every point
+            is ``"within"``, with one ``"within"`` flag saying the paper
+            states no range and giving its cases' range.
 
         Raises
         ------
@@ -535,7 +544,10 @@ class LoganathanPoulos:
     def _movement(self, o: FloatArray, z: FloatArray) -> Movement:
         derivatives = self._section_derivatives(o, z)
         verdict = np.full(len(o), "within")
-        return Movement(*section_tensors(derivatives, self.tunnel.normal), verdict, ())
+        flags = (Flag("within", RANGE, RANGE_LIMIT, tuple(range(len(o)))),)
+        return Movement(
+            *section_tensors(derivatives, self.tunnel.normal), verdict, flags
+        )
 
     def _section_derivatives(self, o: FloatArray, z: FloatArray) -> SectionDerivatives:
         """Return (d S, d u_n) / do^a dz^b for every a + b <= 3."""

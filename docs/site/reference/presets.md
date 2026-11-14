@@ -24,6 +24,10 @@ There is no pipe length preset yet: no citable source for nominal laying lengths
 
 ::: garisenda.presets.preliminary_assessment_limits
 
+::: garisenda.presets.clay_limit_angle
+
+::: garisenda.presets.undrained_poisson_ratio
+
 ::: garisenda.presets.Preset
 
 ::: garisenda.presets.JointLimits

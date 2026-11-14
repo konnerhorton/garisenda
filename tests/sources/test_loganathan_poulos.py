@@ -416,3 +416,117 @@ def test_critical_distances_over_the_axis():
         start=(-40.0, 0.0, 10.0), end=(40.0, 0.0, 10.0)
     )
     assert np.min(np.abs(distances - 40.0)) < 1e-9
+
+
+# Criterion 10: validity
+
+
+def utility(field, depth=10.0, start=-40.0, end=40.0):
+    return gs.utilities.perpendicular_utility(
+        field.tunnel,
+        utility_id="W-1",
+        station=0,
+        start_offset=start,
+        end_offset=end,
+        depth=depth,
+        elevation_reference="axis",
+        diameter=0.3,
+    )
+
+
+def test_every_point_is_within_with_one_flag_naming_the_cases():
+    movement = at(source(), [0.0, 5.0, 10.0], [0.0, 16.0, 30.0])
+    assert list(movement.verdict) == ["within"] * 3
+    (flag,) = movement.flags
+    assert flag.verdict == "within"
+    assert flag.points == (0, 1, 2)
+    assert "state no range of depth, ground loss or H/D" in flag.reason
+    assert "H/D from 1.25 to 7.10" in flag.reason
+    assert "0.8 % to 13.7 %" in flag.reason
+
+
+@pytest.mark.parametrize(("offset", "depth"), [(0.0, 18.0), (2.9, 20.0)])
+def test_inside_the_bore_raises(offset, depth):
+    with pytest.raises(ValueError, match="inside the bore"):
+        at(source(), offset, depth)
+
+
+def test_above_the_surface_raises():
+    with pytest.raises(ValueError, match="above the ground surface"):
+        at(source(), 5.0, -0.01)
+
+
+@pytest.mark.parametrize("ratio", [0.6, 10.0])
+def test_outside_the_cases_h_over_d_is_within(ratio):
+    field = source(axis_depth=ratio * D)
+    result = gs.movement_profile(utility(field, depth=0.5), field, spacing=1.0)
+    assert result.validity == "within"
+
+
+# Criterion 12: the presets on a source
+
+
+def test_presets_are_recorded_and_their_caveats_join_the_assumptions():
+    field = gs.sources.loganathan_poulos(
+        tunnel(),
+        equivalent_ground_loss=1 * u.percent,
+        poisson_ratio=gs.presets.undrained_poisson_ratio(),
+        limit_angle=gs.presets.clay_limit_angle(),
+    )
+    assert field.poisson_ratio == 0.5
+    assert field.limit_angle == pytest.approx(math.pi / 4, rel=1e-15)
+    records = {record.name: record for record in field.inputs}
+    assert records["poisson_ratio"].source == (
+        "gs.presets.undrained_poisson_ratio(): Loganathan & Poulos (1998), p. 854"
+    )
+    assert records["limit_angle"].source == (
+        "gs.presets.clay_limit_angle(): Loganathan & Poulos (1998), p. 848, after "
+        "Cording & Hansmire (1975)"
+    )
+    result = gs.movement_profile(utility(field), field, spacing=1.0)
+    for preset in (gs.presets.undrained_poisson_ratio(), gs.presets.clay_limit_angle()):
+        (caveat,) = preset.caveats
+        assert result.assumptions.count(caveat) == 1
+
+
+# Criterion 15: what is recorded
+
+
+def test_inputs_are_recorded_with_their_kinds():
+    records = {record.name: record for record in source().inputs}
+    ground_loss = records["equivalent_ground_loss"]
+    assert ground_loss.kind == "design judgment"
+    assert ground_loss.value.to("dimensionless").magnitude == pytest.approx(0.01)
+    assert records["poisson_ratio"].kind == "ground parameter"
+    assert records["poisson_ratio"].given_as == "plain number, read as dimensionless"
+    assert records["limit_angle"].kind == "design judgment"
+    assert records["limit_angle"].value.to("degree").magnitude == pytest.approx(45.0)
+    for name in (
+        "depth_tolerance",
+        "critical_distance_sampling",
+        "critical_distance_tolerance",
+    ):
+        assert records[name].kind == "constant or setting"
+
+
+def test_the_method_cites_eqs_6_10_and_12():
+    (method,) = source().method
+    assert method.name == "Loganathan & Poulos (1998)"
+    assert "Eq. 10, p. 850" in method.source
+    assert "Eq. 12, p. 850" in method.source
+    assert "Eq. 6 and Fig. 4" in method.source
+
+
+def test_the_assumptions():
+    text = " ".join(source().assumptions)
+    for part in (
+        "Clay, undrained and short term",
+        "less satisfactory for layered and sandy ground",
+        "not the surface volume loss",
+        "Eq. 8 of Loganathan & Poulos (1998) is misprinted",
+        "H cot(beta) + R",
+        "it isn't the inflection point of the trough at depth",
+        "The surface settlement volume is",
+        "Plane strain",
+    ):
+        assert part in text
