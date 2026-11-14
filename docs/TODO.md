@@ -122,3 +122,12 @@ From a whole-package review at `dc59a48` for whether an AI agent can use garisen
 ### 33. The originals of Oteo's method · You · SPEC §2.1
 - 🔬 **Sagaseta & Oteo (1974)**, "Análisis de la subsidencia originada por la excavación de túneles", 1er Simposio Nacional de Túneles, Vol. 1: the original of i/D = η (0.52 H/D − 0.21), cited through Oteo et al. (2003) and Díez Rubio & Oteo (2014). Not looked for yet.
 - 🔬 **Oteo, Arnaiz, Trabada & Melis (1999)**, "The Madrid Model. A semiempirical method for subsidence estimating", WTC '99 Oslo, Vol. 1, pp. 163–170. Not found free (2026-11-14). Not cited for any equation; it may say how θ is chosen.
+
+### 34. Exact derivatives by Taylor arithmetic · Claude · SPEC §3, §12.1
+- **Why:** every closed-form source returns exact derivatives to the third, so far derived by hand (the Gaussian trough's tables; Loganathan & Poulos's closed forms). A small evaluator over numbers that carry their own derivatives would let a source's equations be written once, as printed, with no hand algebra and no runtime dependency.
+- **Open:** whether its infrastructure (about 150 lines, with its own tests) pays for itself, against hand derivation or code generated with sympy at development time.
+- **Trigger:** M6's 3D field, or a third closed-form source (Sagaseta 1987, Verruijt & Booker 1996).
+
+### 35. Loganathan & Poulos's gap parameter from the tunnel · You and Claude · SPEC §2.1, §4
+- Loganathan & Poulos (1998), Appendix I, estimate the gap g (and so ε₀, their Eq. 2) from the shield and lining geometry, the face intrusion and workmanship, after Lee et al. (1992) and Lo et al. (1984). garisenda takes ε₀ as a judgment meanwhile. Read both originals before offering it.
+- **Trigger:** when a user needs ε₀ from the tunnel's details rather than as a judgment.
