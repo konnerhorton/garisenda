@@ -95,3 +95,24 @@ def test_docs_site_and_readme_have_no_internal_references():
         *_text_hits(ROOT / "README.md"),
     ]
     assert not hits, "\n".join(hits)
+
+
+REVIEW_NOTE = re.compile(r"<!--\s*REVIEW\b")
+
+
+def test_docs_site_and_readme_have_no_review_notes():
+    """Review notes are cleared before a merge.
+
+    They're written as ``<!-- REVIEW: ... -->``. The rendered page hides an HTML
+    comment, but the built HTML keeps it, so the public site's page source would
+    show it.
+    """
+    hits = [
+        f"{path.relative_to(ROOT)}:{number}"
+        for path in [*sorted(SITE.rglob("*.md")), ROOT / "README.md"]
+        for number, line in enumerate(
+            path.read_text(encoding="utf-8").splitlines(), start=1
+        )
+        if REVIEW_NOTE.search(line)
+    ]
+    assert not hits, "\n".join(hits)

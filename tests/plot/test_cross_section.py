@@ -93,7 +93,7 @@ def test_tunnel_and_utility_in_the_section(case_a, case_c):
     assert bottom.get_aspect() == 1.0
     _, (_, _, bottom) = gs.plot.cross_section(case_c)
     band = patch(bottom, "utility", Rectangle)
-    # Case C: invert at elevation 97.0, ground 100.0, diameter 0.6: axis 2.7 m.
+    # Case C: bottom at elevation 97.0, ground 100.0, diameter 0.6: axis 2.7 m.
     assert band.get_x() == pytest.approx(-20.0)
     assert band.get_width() == pytest.approx(40.0)
     assert band.get_y() == pytest.approx(2.7 - 0.3)

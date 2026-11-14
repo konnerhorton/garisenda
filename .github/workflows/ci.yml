@@ -48,8 +48,7 @@ jobs:
       - run: uv run pytest
 
   docs:
-    # The docs site builds with no warnings (docs/work/m1c-figures-sweep-docs.md,
-    # spec decision 19).
+    # The docs site builds with no warnings: a --strict build (SPEC §12.3).
     name: docs
     runs-on: ubuntu-latest
     steps:

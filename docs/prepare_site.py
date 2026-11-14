@@ -1,7 +1,6 @@
 """Write the docs site's generated files before a build.
 
-Spec: docs/work/m1c-figures-sweep-docs.md, decision 17. Every figure on the
-site comes from a page example that runs.
+Every figure on the site comes from a page example that runs (SPEC §12.3).
 
 Run from the repo root, then build:
 

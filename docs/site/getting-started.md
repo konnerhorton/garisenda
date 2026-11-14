@@ -14,7 +14,7 @@ An `IdealizedTunnel` is the tunnel of a traditional assessment: straight, with n
 --8<-- "getting-started.py:trough"
 ```
 
-The transverse surface trough is Gaussian: with i = k z₀ the trough width, A the tunnel's area and V_L the volume loss,
+The transverse surface trough is Gaussian: with i = k z₀ the [trough width](conventions.md#the-trough-width), A the tunnel's area and V_L the volume loss,
 
 \[
 S_{max} = \frac{V_L A}{\sqrt{2\pi}\, i}, \qquad S(o) = S_{max} \exp\left(-\frac{o^2}{2 i^2}\right)
@@ -33,7 +33,7 @@ The volume loss and k are **design judgments**, so they have no defaults: leave 
 --8<-- "getting-started.py:utility"
 ```
 
-`perpendicular_utility` builds the spreadsheet's input, a utility crossing square to the tunnel at a station, from one offset to another, as a line in 3D. Distance along the utility runs from the start offset to the end offset. The `elevation_reference` says which point of the pipe the depth is at (its invert, axis or crown), and has no default: survey data comes in all three, and a wrong guess moves the pipe by its diameter. See [Conventions](conventions.md) for station, offset, depth and signs.
+`perpendicular_utility` builds a simple case, a utility crossing perpendicularly to the tunnel at a tunnel station, from one offset to another, as a line in 3D. Distance along the utility runs from the start offset to the end offset. The `elevation_reference` says which point of the pipe the depth is at, the outside of its bottom, its axis or the outside of its top, and has no default; a surveyed invert is inside the pipe, so convert it first ([Conventions](conventions.md#depth-and-elevation)). See [Conventions](conventions.md) for station, offset, depth and signs.
 
 ## The movement along it
 
@@ -45,7 +45,13 @@ The volume loss and k are **design judgments**, so they have no defaults: leave 
 --8<-- "getting-started.txt"
 ```
 
-`movement_profile` evaluates the trough at stations along the water main: its ends, every `spacing` between them, and the trough's critical points, where settlement, strain or curvature peak or change sign, so no peak is missed whatever the spacing. The spacing is a judgment too. The text above is the result's summary, its `repr()`; the full table is `result.values` (or `result.to_frame()`), with units in `result.values.attrs["units"]`.
+`movement_profile` evaluates the trough at points along the water main, the result's *stations*. They are keyed by distance along the water main, not by tunnel station ([Conventions](conventions.md#plan)), and `movement_profile` chooses them:
+
+- the water main's two ends;
+- every `spacing` along it, from its start; the spacing is a judgment too;
+- the trough's critical points, where settlement, strain or curvature peak or change sign, so no peak is missed whatever the spacing.
+
+The text above is the result's summary, its `repr()`; the full table is `result.values` (or `result.to_frame()`), with units in `result.values.attrs["units"]`.
 
 Every result has the same parts:
 
@@ -70,7 +76,7 @@ Each result lists its assumptions in `result.assumptions`. For this one:
 - **No validity range is checked** for k, volume loss or cover, because the sources are unverified (above).
 - **Idealized straight tunnel:** no ends, shafts, curves or junctions.
 - **Perpendicular:** a utility built from station and offset crosses square to the tunnel, whatever its real angle.
-- **Greenfield:** the utility follows the ground. Its stiffness and its interaction with the soil are ignored, which is usually conservative for a flexible pipe. Whether the pipe can take the movement is a separate check: `gs.check_continuous_pipe` or `gs.check_jointed_pipe` (see [Continuous pipes](guides/continuous-pipes.md) and [Jointed pipes](guides/jointed-pipes.md)).
+- **Greenfield:** the utility follows the ground. Its stiffness and its interaction with the soil are ignored. Whether the pipe can take the movement is a separate check: `gs.check_continuous_pipe` or `gs.check_jointed_pipe` (see [Continuous pipes](guides/continuous-pipes.md) and [Jointed pipes](guides/jointed-pipes.md)).
 
 ## The figures
 
@@ -78,9 +84,9 @@ Each result lists its assumptions in `result.assumptions`. For this one:
 --8<-- "getting-started.py:figures"
 ```
 
-![The cross-section at the water main's station](img/generated/getting-started-cross-section.png)
+![The cross-section at the tunnel station the water main crosses](img/generated/getting-started-cross-section.png)
 
-The [cross-section](figures/cross-section.md) shows the trough across the tunnel at the water main's station, with the water main's stations on it, and the tunnel and water main to scale.
+The [cross-section](figures/cross-section.md) shows the trough across the tunnel at the tunnel station the water main crosses, with the result's stations along the water main on it, and the tunnel and water main to scale.
 
 ![The profile along the water main](img/generated/getting-started-profile.png)
 

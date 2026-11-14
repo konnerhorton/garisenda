@@ -150,8 +150,8 @@ def perpendicular_building(
 ) -> Building:
     """Build a building's wall perpendicular to a tunnel at a station.
 
-    The spreadsheet's input: a wall crossing the tunnel square at a station,
-    from one offset to another. Its two ends are, at each offset o,
+    A wall crossing the tunnel square at a station, from one offset to
+    another. Its two ends are, at each offset o,
 
         p = p0 + (station - s0) t + o n,
 

@@ -2,6 +2,8 @@
 
 The movement along a utility, against distance along it.
 
+The profile and the [cross-section](cross-section.md) are different views. The cross-section cuts across the tunnel at the tunnel station a utility crosses, and draws the trough beyond the utility's ends with the tunnel and utility to scale. The profile runs along the utility and draws what the result holds: strain, curvature, the governing values and the flags. For a utility square to the tunnel, the only kind the builders make, they follow the same line, so their settlement panels look alike. A utility given by its vertices can cross at any angle, and its profile is then not the trough across the tunnel; it has no cross-section ([When it applies](cross-section.md#when-it-applies)).
+
 ```python
 --8<-- "profile.py"
 ```

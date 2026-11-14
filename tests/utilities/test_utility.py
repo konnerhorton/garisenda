@@ -108,9 +108,7 @@ def test_vertices_are_read_only():
 # AC 3: elevation reference
 
 
-@pytest.mark.parametrize(
-    ("reference", "elevation"), [("invert", 97.0), ("crown", 97.6)]
-)
+@pytest.mark.parametrize(("reference", "elevation"), [("bottom", 97.0), ("top", 97.6)])
 def test_case_c_elevation_reference(reference, elevation):
     utility = case_a(
         depth=None,
@@ -120,9 +118,7 @@ def test_case_c_elevation_reference(reference, elevation):
         diameter=0.6,
     )
     np.testing.assert_allclose(utility.vertices[:, 2], [2.7, 2.7], rtol=1e-12)
-    assert len(utility.assumptions) == 2
-    assert reference in utility.assumptions[1]
-    assert "wall thickness" in utility.assumptions[1]
+    assert len(utility.assumptions) == 1
     names = [entry.name for entry in utility.inputs]
     assert names[-2:] == ["ground_elevation", "elevation"]
 
@@ -147,7 +143,7 @@ def test_missing_elevation_reference_names_it():
 
 
 def test_unknown_elevation_reference_lists_the_three():
-    with pytest.raises(ValueError, match="'invert', 'axis', 'crown'"):
+    with pytest.raises(ValueError, match="'bottom', 'axis', 'top'"):
         case_a(elevation_reference="centerline")
 
 
@@ -167,7 +163,7 @@ def test_level_given_ambiguously_raises(level):
 
 def test_axis_above_the_surface_raises():
     with pytest.raises(ValueError, match="above the ground surface"):
-        case_a(depth=0.1, elevation_reference="invert", diameter=0.6)
+        case_a(depth=0.1, elevation_reference="bottom", diameter=0.6)
 
 
 def test_equal_offsets_raise():

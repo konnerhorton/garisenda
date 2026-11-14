@@ -140,8 +140,8 @@ def perpendicular_utility(
 ) -> Utility:
     """Build a straight utility perpendicular to a tunnel at a station.
 
-    The spreadsheet's input: a utility crossing the tunnel square at a station,
-    from one offset to another. Its two vertices are, at each offset o,
+    A utility crossing the tunnel square at a station, from one offset to
+    another. Its two vertices are, at each offset o,
 
         p = p0 + (station - s0) t + o n,
 
@@ -163,10 +163,12 @@ def perpendicular_utility(
         runs from the start offset to the end offset.
     diameter : length
         Its outside diameter, in m if a plain number.
-    elevation_reference : {"invert", "axis", "crown"}
-        The point of the pipe's section the depth or elevation is at. Required,
-        with no default: survey data comes in all three, and a wrong guess
-        shifts the pipe by its diameter.
+    elevation_reference : {"bottom", "axis", "top"}
+        The point of the pipe the depth or elevation is at: the outside of its
+        bottom, its axis, or the outside of its top. Required, with no default:
+        a wrong guess shifts the pipe by its diameter. A surveyed invert is the
+        inside of the bottom: subtract the wall thickness from its elevation to
+        give the bottom.
     depth : length, optional
         The depth of that point below the ground surface.
     elevation, ground_elevation : length, optional
@@ -178,8 +180,7 @@ def perpendicular_utility(
     Utility
         The utility, with its `BuildRecord`, its inputs and the assumption that
         it is perpendicular to the tunnel. The axis depth is the given depth
-        less D/2 for an invert, plus D/2 for a crown; for an invert or crown
-        the wall thickness is ignored, which is recorded as an assumption.
+        less D/2 for the bottom, plus D/2 for the top.
 
     Raises
     ------
@@ -237,7 +238,7 @@ def perpendicular_utility(
             "ground_elevation; got "
             f"{', '.join(given) if given else 'none of them'}."
         )
-    shift = {"invert": -diameter_m / 2, "axis": 0.0, "crown": diameter_m / 2}
+    shift = {"bottom": -diameter_m / 2, "axis": 0.0, "top": diameter_m / 2}
     axis_depth = level_depth + shift[elevation_reference]
     if axis_depth < 0:
         raise ValueError(
@@ -252,13 +253,6 @@ def perpendicular_utility(
         f"Built perpendicular to the tunnel at station {station_m:g} m, whatever "
         "its real orientation."
     ]
-    if elevation_reference != "axis":
-        assumptions.append(
-            f"The {elevation_reference} is converted to the axis with half the given "
-            f"diameter ({diameter_m / 2:g} m), ignoring the wall thickness: an "
-            f"{elevation_reference} measured inside the pipe puts the axis off by "
-            "the wall thickness."
-        )
     built = BuildRecord(
         tunnel=tunnel,
         station=station_m,

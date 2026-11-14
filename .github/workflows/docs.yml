@@ -1,7 +1,6 @@
 name: Docs
 
-# Publishes the docs site to GitHub Pages from main
-# (docs/work/m1c-figures-sweep-docs.md, spec decision 19). It runs when a push
+# Publishes the docs site to GitHub Pages from main (SPEC §12.3). It runs when a push
 # changes anything the site is built from, or by hand. CI builds the same site
 # on every push and pull request.
 on:

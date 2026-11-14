@@ -34,8 +34,8 @@ class IdealizedTunnel:
         Instead of `axis_depth`: the axis elevation with the ground elevation,
         both in the site's one length unit. z₀ = ground_elevation - axis_elevation.
     reference_station : length, default 0
-        The station at `reference_point`, so spreadsheet stations can be used as
-        they are.
+        The station at `reference_point`, so a project's existing stationing
+        can be used as it is.
 
     Attributes
     ----------
