@@ -1,6 +1,6 @@
 # Status
 
-**Next:** Loganathan & Poulos (1998) at depth, a unit of its own (`docs/work/loganathan-poulos.md`), then horizontal movement across all methods (TODO #31), then M5, real geometry: tunnel alignments with stationing, assets as polylines (footprints included), the `Site`, the trough per segment, the builders on real alignments and the plan figure (SPEC §12.4). It may split, utilities then buildings.
+**Next:** horizontal movement across all methods (TODO #31), then M5, real geometry: tunnel alignments with stationing, assets as polylines (footprints included), the `Site`, the trough per segment, the builders on real alignments and the plan figure (SPEC §12.4). It may split, utilities then buildings.
 
 Last checkpoint: 1, after M4 (b), 2026-11-10, `8fe27aa`.
 
@@ -17,5 +17,6 @@ Last checkpoint: 1, after M4 (b), 2026-11-10, `8fe27aa`.
 - **TODO quick fixes** (#18, #20, #21, #24) and **published text and input names** (#19, #22) (2026-11-10).
 - **M4** (2026-11-10): (a) building damage, from Mair, Taylor & Burland (1996); (b) the building figures and the buildings guide.
 - **Oteo's trough width at depth** (2026-11-14): Oteo et al. (2003)'s two methods replace the linear width (TODO #28).
+- **Loganathan & Poulos (1998)** (2026-11-15): their closed-form source for clay, below the crown too, with presets for β and ν (`docs/work/loganathan-poulos.md`).
 
 Releases: `CHANGELOG.md`. Every merge: `git log --first-parent main`.
