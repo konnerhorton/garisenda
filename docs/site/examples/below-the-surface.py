@@ -72,3 +72,27 @@ for flag in beside.warnings:
     print(flag.reason)
 fig, axs = gs.plot.cross_section(beside)
 fig.savefig("below-the-surface-crown.png", dpi=100)
+
+# Loganathan & Poulos (1998)'s closed form for clay: settlement and horizontal
+# movement at any point outside the bore, below the crown too. The equivalent
+# ground loss is a ground loss at the tunnel, not a surface volume loss.
+elastic = gs.sources.loganathan_poulos(
+    tunnel,
+    equivalent_ground_loss=1.0 * u.percent,
+    poisson_ratio=gs.presets.undrained_poisson_ratio(),
+    limit_angle=gs.presets.clay_limit_angle(),
+)
+water_main = gs.utilities.perpendicular_utility(
+    tunnel,
+    utility_id="Water main",
+    station=80 * u.m,
+    start_offset=5 * u.m,
+    end_offset=30 * u.m,
+    depth=20.0 * u.m,
+    elevation_reference="axis",
+    diameter=0.3 * u.m,
+)
+deep = gs.movement_profile(water_main, elastic, spacing=1 * u.m)
+print(deep)
+fig, axs = gs.plot.cross_section(deep)
+fig.savefig("below-the-surface-loganathan-poulos.png", dpi=100)

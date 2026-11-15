@@ -17,6 +17,7 @@ from garisenda.plot._building import MODE_COLOR, row_at
 from garisenda.plot._display import resolve
 from garisenda.plot._profile import SHADE, flag_notes, offset_label
 from garisenda.plot._style import style
+from garisenda.sources._loganathan_poulos import LoganathanPoulos
 from garisenda.sources._movement import Source
 from garisenda.sources._superposition import (
     PARALLEL_TOLERANCE,
@@ -90,11 +91,16 @@ def cross_section(
     panels draw a building's movement at its foundation level, and say so.
 
     On the first two, the utility's stations are marked on the trough from the
-    result's values, and the inflection points at ±i are marked, with i at the
-    drawn depth (capped at the crown, as the trough's values are).
+    result's values, and, for a Gaussian trough, the inflection points at ±i
+    are marked, with i at the drawn depth (capped at the crown, as the
+    trough's values are). Loganathan & Poulos's field
+    (`garisenda.sources.loganathan_poulos`) isn't Gaussian, so its trough
+    width i marks no inflection point and isn't drawn; it sets only how far
+    the trough is drawn.
 
     **The depth drawn.** A source whose trough changes with depth
-    (`garisenda.sources.transverse_trough`) is drawn at the utility's axis
+    (`garisenda.sources.transverse_trough` and
+    `garisenda.sources.loganathan_poulos`) is drawn at the utility's axis
     depth, and the panels say so ("Settlement at depth 10 m"). A source that
     has only a surface trough (`garisenda.sources.transverse_surface_trough`)
     is drawn at the surface, titled so, since that is what it gives at any
@@ -186,7 +192,7 @@ def cross_section(
     values = result.values
     offsets = values["offset"].to_numpy(dtype=np.float64)
     every = list(parts.values()) if several else [source]
-    deep = any(isinstance(part, TransverseTrough) for part in every)
+    deep = any(isinstance(part, TransverseTrough | LoganathanPoulos) for part in every)
     depth = float(np.mean(asset.vertices[:, 2])) if deep else 0.0
     if depth <= SURFACE_TOLERANCE:
         depth = 0.0
@@ -200,6 +206,9 @@ def cross_section(
         reference = found[0][1]
         width = _width(source, depth)
         bores = [_Bore("", reference, 0.0, width)]
+        if isinstance(source, LoganathanPoulos):
+            # Its i isn't an inflection point (spec decision 11): no marks.
+            width = None
         skipped = []
         high = max(float(np.max(np.abs(offsets))), _reach(bores[0]))
         low = -high
@@ -392,9 +401,11 @@ def _width(source: Source, depth: float) -> float | None:
     """Return a source's trough width i in m at a depth, if it has one.
 
     i at the depth capped at the crown for a trough at depth, so the marks
-    match the values drawn below it; the surface trough's width otherwise.
+    match the values drawn below it; Loganathan & Poulos's i (the same at
+    every depth), which sets only the reach; the surface trough's width
+    otherwise.
     """
-    if isinstance(source, TransverseTrough):
+    if isinstance(source, TransverseTrough | LoganathanPoulos):
         return float(source.width_at(depth))
     width = getattr(source, "trough_width", None)
     return float(width) if isinstance(width, int | float) else None

@@ -42,6 +42,13 @@ Sagaseta, C. & Oteo, C. (1974). Análisis de la subsidencia originada por la exc
 Oteo, C., Arnaiz, M., Trabada, J. & Melis, M. (1999). The Madrid Model. A semiempirical method for subsidence estimating. *Proc. World Tunnel Congress '99*, Oslo, Vol. 1, pp. 163–170. As listed in Oteo et al. (2003)'s references.
 - 🔬 Not read, not cited for any equation. TODO #33.
 
+## `loganathan_poulos1998`
+Loganathan, N. & Poulos, H. G. (1998). Analytical prediction for tunneling-induced ground movements in clays. *Journal of Geotechnical and Geoenvironmental Engineering* 124(9), pp. 846–856.
+- Cited for: Eq. 2, p. 848, the equivalent ground loss ε₀ = (4gR + g²)/(4R²) from the gap parameter g; Eqs. 4–6 and Fig. 4, pp. 848–849, the ground loss decaying as exp{−[1.38x²/(H + R)² + 0.69z²/H²]}, with β ≈ 45° for soft to stiff clays (p. 848, after Cording & Hansmire 1975); Eq. 8, p. 849, the surface settlement, misprinted with (4gR + g²)/R² for /(4R²); Eq. 9, p. 849, i/R = 1.15 (H/2R)^0.9; Eqs. 10 and 12, p. 850, settlement and horizontal movement at depth; p. 854, ν = 0.5 for saturated clays undrained, and less satisfactory agreement for layered and sandy soils; Tables 1–2, the five cases (H/D 1.25–7.10, ε₀ 0.8–13.7 %).
+- The copy is a scan with no text layer; Eqs. 8, 10 and 12 were read from a 300 dpi render. The cases' maximum surface settlements (Table 2) can't be reproduced without their ν, which isn't stated.
+- Verified 2026-11-14 against the page images.
+- Named, not read (🔬), and not cited for any equation garisenda uses: Verruijt & Booker (1996), the elastic solution the paper modifies (*Géotechnique* 46(4), 753–756); Cording & Hansmire (1975), the source of β ≈ 45°; Lee, Rowe & Lo (1992), the gap parameter; Loganathan (2011), a Parsons Brinckerhoff monograph giving β = 45° + φ/2, not in hand.
+
 ## `mair_taylor1997`
 Mair, R. J. & Taylor, R. N. (1997). Theme lecture: Bored tunnelling in the urban environment. *Proc. 14th Int. Conf. on Soil Mechanics and Foundation Engineering*, Hamburg, pp. 2353–2385. Balkema.
 - Cited for: Eq. 7, i = K (z₀ − z), p. 2361; Eq. 8, K = (0.175 + 0.325 (1 − z/z₀))/(1 − z/z₀), after Mair et al. (1993), p. 2362; vectors toward a point 0.175 z₀/0.325 below the axis, giving 65 % of the horizontal movement toward the axis, p. 2362; horizontal movement in sands, p. 2362.

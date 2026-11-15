@@ -45,9 +45,31 @@ A point inside the bore raises, as does a point above the ground surface.
 
 ![The cross-section at the sewer, beside the bore below its crown](../img/generated/below-the-surface-crown.png)
 
+## Loganathan & Poulos's method
+
+`gs.sources.loganathan_poulos` is a different kind of source: Loganathan & Poulos (1998)'s closed-form solution for clay, an elastic half-plane with a ground loss that decays away from the tunnel. It isn't a Gaussian trough and has no width method to choose. It gives settlement and horizontal movement at any point outside the bore, above the crown, beside the bore and below it, so it has no crown limit.
+
+Its three inputs are all required, with no defaults:
+
+- **`equivalent_ground_loss`**, ε₀, a ground loss at the tunnel as a fraction of its area. It isn't the volume loss of a Gaussian trough, and the two aren't interchangeable. Loganathan & Poulos estimate it from the gap parameter g as ε₀ = (4gR + g²)/(4R²) (their Eq. 2); garisenda doesn't make that estimate, so you pass ε₀. The result's assumptions give the surface trough's volume as a percentage of the tunnel's area, so you can compare it with a Gaussian method's volume loss.
+- **`poisson_ratio`**, ν, from 0 to 0.5. `gs.presets.undrained_poisson_ratio()` is 0.5, for saturated clays under undrained conditions.
+- **`limit_angle`**, β, the angle from the horizontal of the wedge from the springline that bounds the ground loss. `gs.presets.clay_limit_angle()` is 45°, for soft to stiff clays.
+
+A preset's source and caveat go into the result's assumptions. See [`gs.sources.loganathan_poulos`](../reference/sources.md#garisenda.sources.loganathan_poulos) for the equations, including garisenda's reading of a misprint in the paper's Eq. 8 and of β other than 45°.
+
+**Range.** The paper states no range of depth, ground loss or H/D. Every point outside the bore is *within*, with one flag giving the range of the paper's five cases (H/D from 1.25 to 7.10, ε₀ from 0.8 % to 13.7 %). The method is less satisfactory for layered and sandy ground than for uniform clay, and the assumptions say so. A point inside the bore raises, as does a point above the ground surface.
+
+**Below the invert** the settlement is negative: the ground heaves, as the paper's Eq. 10 gives. **The horizontal movement** is the paper's Eq. 12 as published, toward the axis, not derived from the settlement as for the Gaussian troughs above.
+
+**Don't mix it with the Gaussian troughs.** `gs.superpose` refuses a Loganathan & Poulos source alongside a `transverse_trough` or `transverse_surface_trough`, since their ground-loss inputs mean different things. Use the same kind of source for every tunnel.
+
+The water main in the example is beside the bore at the tunnel's axis depth, 20 m, below the crown, where the Gaussian troughs flag every station. Here it is within:
+
+![The cross-section at the water main, beside the bore, by Loganathan & Poulos's method](../img/generated/below-the-surface-loganathan-poulos.png)
+
 ## The figures
 
-The cross-section draws the trough at the utility's depth, and its panels say which ("Settlement at depth 8 m"). The ±i marks are at i at that depth. Where the section passes through a bore, the trough's line breaks. The profile figure is unchanged: it draws the result's values.
+The cross-section draws the trough at the utility's depth, and its panels say which ("Settlement at depth 8 m"). For a Gaussian trough the ±i marks are at i at that depth. Loganathan & Poulos's trough isn't Gaussian, so it has no inflection marks; it is drawn to 3i either side of the axis, with i from the paper's Eq. 9 (scaled by garisenda for β other than 45°), the same at every depth. Where the section passes through a bore, the trough's line breaks. The profile figure is unchanged: it draws the result's values.
 
 ## Sweeping k and θ
 

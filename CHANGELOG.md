@@ -14,6 +14,9 @@ garisenda is pre-alpha: the API can change between releases, and the transverse 
 - `Result.categories`: a building check's damage categories, kept for its figure.
 - **A Buildings guide** on the docs site.
 - **Oteo et al. (2003)'s trough width at depth**, Madrid's method, for `gs.sources.transverse_trough`: `gs.sources.oteo_trough_width(trough_width_parameter=k, depth_volume_ratio=θ)`, with the surface width i₀ = k z₀, and `gs.sources.oteo_sagaseta_trough_width(ground_parameter=η, depth_volume_ratio=θ)`, with Sagaseta & Oteo (1974)'s i₀ = η D (0.52 z₀/D − 0.21). The width narrows to zero at the tunnel's invert, and the trough's volume is V_L A at the surface and θ V_L A below it. The horizontal movement, which the paper doesn't give, is garisenda's, from constant volume, toward the invert. θ outside 0.8–1.0 and η outside 0.75–1.25 are flagged `outside`. For granular ground, these are the methods offered at depth.
+- **Loganathan & Poulos (1998)'s method**, for clay: `gs.sources.loganathan_poulos(tunnel, equivalent_ground_loss=ε₀, poisson_ratio=ν, limit_angle=β)` gives the settlement (Eq. 10) and horizontal movement (Eq. 12, as published) at any point outside the bore, below the crown and the invert too. ε₀ is the equivalent ground loss at the tunnel, not the surface volume loss; the source reports its surface volume loss with `surface_volume_loss`. Its width i_w (Eq. 9, scaled for β) is the same at every depth. Every point is `within`: the paper states no depth range. `gs.plot.cross_section` draws it to 3 i_w either side, with no ±i marks, since its trough isn't Gaussian.
+- **Presets for ground movements**, in `gs.presets`: `clay_limit_angle()` (β = 45°, after Cording & Hansmire 1975) and `undrained_poisson_ratio()` (ν = 0.5), each with its source and caveats.
+- The Below the surface guide has a section on Loganathan & Poulos's method.
 
 ### Removed
 - **`gs.sources.linear_trough_width`**, i = k (z₀ − z): no source gives that width at depth. For a width from your own k, use `gs.sources.oteo_trough_width`, whose settlement at the surface is `transverse_surface_trough`'s with the same k; below the surface its width and movements differ, and it needs θ.
@@ -28,6 +31,7 @@ garisenda is pre-alpha: the API can change between releases, and the transverse 
 - The profile of a building is labeled "Distance along wall", and the cross-section's trough panels for a building say they are at foundation level.
 - `gs.sources.TroughWidth` is resolved against the tunnel: `coefficients(axis_depth=..., diameter=...)` gives (c₀, c₁), and `at()` takes the `diameter` too. It has `depth_volume_ratio` (θ, 1 for Mair's method); `surface_coefficient` and `rate` are gone.
 - The flag below a tunnel's crown names the width method garisenda applies the crown limit to, where the method's source states none.
+- `gs.superpose` refuses a Loganathan & Poulos source together with any other kind of source, naming both: its ε₀ and a Gaussian trough's volume loss mean different things. Two or more Loganathan & Poulos sources superpose.
 
 ## 0.1.0 (2026-11-05)
 

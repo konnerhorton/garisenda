@@ -1,6 +1,5 @@
 """The steady-state transverse Gaussian trough at depth."""
 
-import itertools
 import math
 from dataclasses import dataclass
 
@@ -10,6 +9,7 @@ import numpy.typing as npt
 from garisenda._inputs import InputRecord, judgments, record, record_method
 from garisenda.sources._critical import find_critical_distances
 from garisenda.sources._movement import Flag, MethodRecord, Movement
+from garisenda.sources._section import SectionDerivatives, section_tensors
 from garisenda.sources._segment import (
     check_outside_bore,
     offset_extent,
@@ -483,7 +483,7 @@ class TransverseTrough:
         gauss = theta * self.volume_factor * np.exp(-(r**2) / 2)
 
         # (d S, d u_n) / do^a dz^b at each point, for every a + b <= 3.
-        derivatives: dict[tuple[int, int], tuple[FloatArray, FloatArray]] = {}
+        derivatives: SectionDerivatives = {}
         for (a, b), coefficients in SETTLEMENT_POLYNOMIALS.items():
             scale = gauss * c1**b / i ** (1 + a + b)
             settlement = scale * np.polynomial.polynomial.polyval(r, coefficients)
@@ -496,31 +496,6 @@ class TransverseTrough:
                 settlement = np.where(deep, 0.0, settlement)
                 normal = np.where(deep, 0.0, normal)
             derivatives[(a, b)] = (settlement, normal)
-
-        n_x, n_y = self.tunnel.normal
-        horizontal = np.array([n_x, n_y, 0.0])
-        vertical = np.array([0.0, 0.0, 1.0])
-
-        def tensor(order: int) -> FloatArray:
-            """Return the derivatives of one order, shape (N, 3, 3, ...)."""
-            components = list(itertools.product(range(3), repeat=order))
-            count = len(o)
-            flat = np.zeros((count, 3, len(components)))
-            for column, component in enumerate(components):
-                # g over the indices that aren't depth, in sorted order, so a
-                # component and its permutations multiply identically.
-                taken = sorted(component)
-                b = taken.count(2)
-                weight = 1.0
-                for index in taken:
-                    if index != 2:
-                        weight *= horizontal[index]
-                settlement, normal = derivatives[(order - b, b)]
-                flat[:, :, column] = (
-                    normal[:, None] * horizontal + settlement[:, None] * vertical
-                ) * weight
-            shaped: FloatArray = flat.reshape((count, 3, *((3,) * order)))
-            return shaped
 
         deep_points = tuple(np.flatnonzero(deep).tolist())
         verdict = np.where(deep, "outside", "within")
@@ -546,4 +521,6 @@ class TransverseTrough:
                 Flag("outside", reason, limit, every)
                 for reason, limit in width.range_flags
             )
-        return Movement(tensor(0), tensor(1), tensor(2), tensor(3), verdict, flags)
+        return Movement(
+            *section_tensors(derivatives, self.tunnel.normal), verdict, flags
+        )

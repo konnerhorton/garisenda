@@ -217,3 +217,26 @@ def test_building_preset_missing_or_unknown_row():
         gs.presets.youngs_to_shear_modulus_ratio()
     with pytest.raises(ValueError, match="'masonry', 'framed'"):
         gs.presets.youngs_to_shear_modulus_ratio(structure="steel")
+
+
+def test_clay_limit_angle():
+    value = gs.presets.clay_limit_angle()
+    assert isinstance(value, gs.presets.Preset)
+    assert value.value.to("degree").magnitude == 45.0
+    assert value.source == (
+        "gs.presets.clay_limit_angle(): Loganathan & Poulos (1998), p. 848, after "
+        "Cording & Hansmire (1975)"
+    )
+    (caveat,) = value.caveats
+    assert "soft to stiff clays" in caveat
+    assert "Cording & Hansmire (1975)'s observations, which haven't been read" in caveat
+
+
+def test_undrained_poisson_ratio():
+    value = gs.presets.undrained_poisson_ratio()
+    assert isinstance(value, gs.presets.Preset)
+    assert value.value.to("dimensionless").magnitude == 0.5
+    assert value.source == (
+        "gs.presets.undrained_poisson_ratio(): Loganathan & Poulos (1998), p. 854"
+    )
+    assert value.caveats == ("For saturated clays under undrained conditions.",)

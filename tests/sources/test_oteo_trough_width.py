@@ -11,6 +11,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from doubles import building_check, continuous_check, jointed_check
 
 import garisenda as gs
 
@@ -699,7 +700,6 @@ def level_asset_vertices(angle):
 
 
 GEOMETRIES = {"perpendicular": 0.0, "45 degrees": 45.0}
-STRAIN_LIMIT = u.Quantity(1000, "µε")
 
 
 def pipe(angle):
@@ -719,52 +719,10 @@ def wall(angle):
     )
 
 
-def continuous(profile):
-    return gs.check_continuous_pipe(
-        profile,
-        interval=1.0,
-        interaction="greenfield",
-        tensile_strain_limit=STRAIN_LIMIT,
-        compressive_strain_limit=STRAIN_LIMIT,
-        bending_strain_limit=STRAIN_LIMIT,
-        radius_of_curvature_limit=1000 * u.m,
-    )
-
-
-def jointed(profile):
-    return gs.check_jointed_pipe(
-        profile,
-        pipe_lengths={("spun_grey_iron", 0.3): 4.0},
-        pipe_type="spun_grey_iron",
-        interaction="greenfield",
-        joint_rotation_limit=1.5 * u.degree,
-        joint_pullout_limit=15 * u.mm,
-        tensile_strain_limit=STRAIN_LIMIT,
-        compressive_strain_limit=STRAIN_LIMIT,
-        bending_strain_limit=STRAIN_LIMIT,
-        radius_of_curvature_limit=1000 * u.m,
-    )
-
-
-def building(profile):
-    limits = gs.presets.preliminary_assessment_limits()
-    return gs.check_building(
-        profile,
-        beam_method=gs.buildings.timoshenko_beam(),
-        youngs_to_shear_modulus_ratio=2.6,
-        category_limits=gs.presets.damage_categories(),
-        cutoff=gs.buildings.no_cutoff(),
-        settlement_limit=limits.settlement,
-        slope_limit=limits.slope,
-        acceptable_category=2,
-        interaction="greenfield",
-    )
-
-
 CHECKS = {
-    "continuous pipe": (pipe, continuous),
-    "jointed pipe": (pipe, jointed),
-    "building": (wall, building),
+    "continuous pipe": (pipe, continuous_check),
+    "jointed pipe": (pipe, jointed_check),
+    "building": (wall, building_check),
 }
 
 
