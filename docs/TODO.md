@@ -27,6 +27,7 @@ Items to think through or research. Each item notes who owns it and the SPEC sec
 ### 3. Subsurface movements · You and Claude · SPEC §13 Q2
 - **To read:** Mair, Taylor & Bracegirdle (1993), *Géotechnique* 43(2), 315–320, the original of the clay method; check its equation and whether it states a validity limit other than the crown. If it does, it governs.
 - **Open:** a granular-specific method (SPEC §13 Q2); Oteo et al. (2003) serves meanwhile; below the crown, where the Gaussian trough is flagged, Loganathan & Poulos (1998) give movements for clay, and New & Bowers (1994) is the candidate for granular ground.
+- **Not usable:** Oteo & Sagaseta (1981)'s maximum settlement δ_max = Ψ (0.85 − ν) γ D²/E: no values of Ψ are given.
 - **To read:** Mair & Taylor (1997) on why horizontal movement toward the axis may underestimate it near the trough's edge in sands; the below-the-surface guide states it without the reason.
 
 ### 4. Utility check definitions · You (supply) and Claude (verify) · SPEC §2.1, §7
@@ -128,6 +129,8 @@ From a whole-package review at `dc59a48` for whether an AI agent can use garisen
 - **Open:** whether its infrastructure (about 150 lines, with its own tests) pays for itself, against hand derivation or code generated with sympy at development time.
 - **Trigger:** M6's 3D field, or a third closed-form source (Sagaseta 1987, Verruijt & Booker 1996).
 
-### 35. Loganathan & Poulos's gap parameter from the tunnel · You and Claude · SPEC §2.1, §4
+### 35. Loganathan & Poulos's gap parameter from the tunnel, and β from φ · You and Claude · SPEC §2.1, §4
 - Loganathan & Poulos (1998), Appendix I, estimate the gap g (and so ε₀, their Eq. 2) from the shield and lining geometry, the face intrusion and workmanship, after Lee et al. (1992) and Lo et al. (1984). garisenda takes ε₀ as a judgment meanwhile. Read both originals before offering it.
 - **Trigger:** when a user needs ε₀ from the tunnel's details rather than as a judgment.
+- **β from φ:** Loganathan (2011), a Parsons Brinckerhoff monograph, gives β = 45° + φ/2 (not in hand). β is already a required judgment, so it can be added as a named preset without changing the API; it would also confirm garisenda's reading of Fig. 4 for β ≠ 45° (the exponent 1.38x²/(H cot β + R)²).
+- **Trigger:** when the monograph is in hand.
