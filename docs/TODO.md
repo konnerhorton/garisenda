@@ -27,6 +27,7 @@ Items to think through or research. Each item notes who owns it and the SPEC sec
 ### 3. Subsurface movements · You and Claude · SPEC §13 Q2
 - **To read:** Mair, Taylor & Bracegirdle (1993), *Géotechnique* 43(2), 315–320, the original of the clay method; check its equation and whether it states a validity limit other than the crown. If it does, it governs.
 - **Open:** a granular-specific method (SPEC §13 Q2); Oteo et al. (2003) serves meanwhile; below the crown, where the Gaussian trough is flagged, Loganathan & Poulos (1998) give movements for clay, and New & Bowers (1994) is the candidate for granular ground.
+- **Not usable:** Oteo & Sagaseta (1981)'s maximum settlement δ_max = Ψ (0.85 − ν) γ D²/E: no values of Ψ are given.
 - **To read:** Mair & Taylor (1997) on why horizontal movement toward the axis may underestimate it near the trough's edge in sands; the below-the-surface guide states it without the reason.
 
 ### 4. Utility check definitions · You (supply) and Claude (verify) · SPEC §2.1, §7
@@ -92,8 +93,9 @@ From a whole-package review at `dc59a48` for whether an AI agent can use garisen
 ### 26. Checkpoint 1's items for review · You · SPEC (several)
 - **Promoted from 🟡 to decided, because they shipped; confirm or reopen:** §2.2 the citation format in docstrings; §2.3 the unit's spec says which source governs; §2.4 the 0.5 % tolerance, and derivatives checked against finite differences; §2.5 flagged, not raised; §4 `interaction` named and accepting only `"greenfield"`; §5.2 the three verdicts; §6 SI preferred, and pint first; §7 bending on the resultant; §8.1 station and offset, settlement and depth positive downward, tensile strain positive; §8.3 the idealized straight tunnel; §11 property-based tests, and a sweep row equal to a direct call; §12.2 the package layout (`garisenda.site` comes with M5).
 - **Still 🟡, for M5 or later:** §3 the 2D trough placed in 3D (the flags are M5's), a bending polyline; §6 nominal-inch diameters and their preset; §8.2 an `elevation` or `depth` column; §8.3 a real alignment, the vertex error, the end-of-asset margin.
-- **SPEC holds one feature's detail:** API signatures and argument lists in §3 (the source interface, the profile, the trough at depth, superposition), §4 (the presets), §7 (both pipe checks), §8.3 (the building) and §9 (each figure's panels), most of SPEC's lines over 600 characters. Their only other home is merged work files. A `cleanup` unit checks each against its docstring or docs page, moves what's missing there, and cuts SPEC to the cross-cutting rule.
-- **For M5's intent:** `buildings/_check.py` imports 5 private helpers from `utilities/_continuous_pipe.py` and `utilities/_jointed_pipe.py` imports 8 (`_read_profile`, `_read_limit`, `_read_interaction`, `_utilization` and others); move them to a shared private module before M5 touches the checks. Stepped foundations, deferred to polylines, aren't in M5's scope row yet.
+- **SPEC holds one feature's detail:** API signatures and argument lists in §3 (the source interface, the profile, the trough at depth, Loganathan & Poulos's source, superposition), §4 (the presets), §7 (both pipe checks), §8.3 (the building) and §9 (each figure's panels), most of SPEC's lines over 600 characters. Their only other home is merged work files. A `cleanup` unit checks each against its docstring or docs page, moves what's missing there, and cuts SPEC to the cross-cutting rule.
+- **Before TODO #31's build:** `buildings/_check.py` imports 5 private helpers from `utilities/_continuous_pipe.py` and `utilities/_jointed_pipe.py` imports 8 (`_read_profile`, `_read_limit`, `_read_interaction`, `_utilization` and others); move them to a shared private module before #31 changes the checks (a continuous pipe's axial strain, a jointed pipe's pull-out, a building's horizontal strain).
+- **For M5's intent:** stepped foundations, deferred to polylines, aren't in M5's scope row yet.
 
 ## Docs review (2026-11-13)
 
@@ -128,6 +130,8 @@ From a whole-package review at `dc59a48` for whether an AI agent can use garisen
 - **Open:** whether its infrastructure (about 150 lines, with its own tests) pays for itself, against hand derivation or code generated with sympy at development time.
 - **Trigger:** M6's 3D field, or a third closed-form source (Sagaseta 1987, Verruijt & Booker 1996).
 
-### 35. Loganathan & Poulos's gap parameter from the tunnel · You and Claude · SPEC §2.1, §4
+### 35. Loganathan & Poulos's gap parameter from the tunnel, and β from φ · You and Claude · SPEC §2.1, §4
 - Loganathan & Poulos (1998), Appendix I, estimate the gap g (and so ε₀, their Eq. 2) from the shield and lining geometry, the face intrusion and workmanship, after Lee et al. (1992) and Lo et al. (1984). garisenda takes ε₀ as a judgment meanwhile. Read both originals before offering it.
 - **Trigger:** when a user needs ε₀ from the tunnel's details rather than as a judgment.
+- **β from φ:** Loganathan (2011), a Parsons Brinckerhoff monograph, gives β = 45° + φ/2 (not in hand). β is already a required judgment, so it can be added as a named preset without changing the API; it would also confirm garisenda's reading of Fig. 4 for β ≠ 45° (the exponent 1.38x²/(H cot β + R)²).
+- **Trigger:** when the monograph is in hand.
