@@ -85,3 +85,202 @@ All six proposals agreed by the user.
 6. **The perpendicular bound (TODO #10) per method:** extend the Continuous pipes guide's check, one source at a time,
    to the surface trough's toward-the-axis movement and to Loganathan & Poulos; if it fails for one, say so in the
    guide and in #10, not here.
+
+## Spec
+
+The feature's rules live in SPEC §3, §4, §7, §9 and §10 and in the docstrings; this section says what changes and how
+it's tested. SPEC.md is edited once the 🟡 decisions below are settled, before the plan (list under "Changes").
+
+### Changes
+- **`gs.sources`:** two horizontal movement methods, `constant_volume()` and `toward_axis()`, instances of a new
+  `gs.sources.HorizontalMovement` (name, equations, source, assumptions), made only by those functions, as
+  `TroughWidth` is.
+- **`transverse_trough(tunnel, *, volume_loss, trough_width, horizontal_movement)`:** `horizontal_movement` is required,
+  keyword-only, no default: `constant_volume()` or `None`. With `constant_volume()` the field is today's,
+  u_n = −c₁ r S, for every width method.
+- **`transverse_surface_trough(tunnel, *, volume_loss, trough_width_parameter, horizontal_movement)`:** likewise,
+  `toward_axis()` or `None`. With `toward_axis()` the field is today's, u_n = −(o/z₀) S.
+- **`loganathan_poulos`:** no change to its signature; its docstring says its horizontal movement (Eq. 12) comes with
+  the solution and isn't a choice.
+- **`Movement` (the source interface):** two new fields, `horizontal_given` and `horizontal_directions` (decision 1).
+  Where horizontal movement isn't given, the x and y rows of the displacement and of every derivative are NaN.
+- **One projection helper** in `sources/_movement.py` resolves a `Movement` onto a direction e with derivatives along
+  a, used by the profile, the root-finding (`sources/_critical.py`), the checks' own evaluations
+  (`utilities/_continuous_pipe.py`) and the cross-section: no consumer projects the arrays itself any more.
+- **`Superposition.evaluate`:** horizontal movement is given at a point only where every source gives it (intent
+  decision 4); `horizontal_directions` is the union of its sources'.
+- **Root-finding** (`find_critical_distances`, the checks' peaks, the jointed pipe's worst joint) searches only the
+  functions that are given, and sets its scales from given values only.
+- **`movement_profile`:** a column whose direction isn't given is NaN, with its derivatives (decision 2).
+- **`check_continuous_pipe`, `check_jointed_pipe`, `check_building`:** checks that need a missing value are
+  undetermined (NaN, `passes` NA), never a pass (intent decision 5; decision 4 here).
+- **Figures:** `gs.plot.profile` and `gs.plot.cross_section` say "not given" in a panel whose quantity isn't given,
+  instead of drawing nothing silently (decision 6).
+- **SPEC.md:** §3, the source interface (what "not given" is, `horizontal_given` and `horizontal_directions`), the
+  profile (NaN columns), the trough-at-depth and surface-trough paragraphs (the `horizontal_movement` argument),
+  Loganathan & Poulos (no argument, why) and superposition (intent decision 4); §4, "horizontal movement method" in
+  the design judgment row; §7, undetermined checks when horizontal movement isn't given; §8.3's building bullet or the
+  check's docstring for the building's horizontal strain; §9, the "not given" note in panels; §10, a bullet: data a
+  source doesn't give is NaN and flagged, never zero.
+- **Docs:** every example passes the method explicitly; the Below the surface guide's horizontal movement section
+  becomes a choice (the two methods, `None`, and Bracegirdle et al.'s Eq. 3 not offered yet, with why); Getting started
+  explains the argument where the surface trough is first used; the Continuous pipes guide's "A perpendicular pipe
+  bounds an oblique one" covers each method (decision 7); `CHANGELOG.md` under Changed.
+- **TODO.md, at close-out:** #31 deleted (into SPEC); #26's refactor bullet deleted once done; #4's Eq. 3 bullet says
+  it would be a `horizontal_movement` method for `transverse_trough`; #10's "Shown for one trough" names the methods
+  covered.
+
+### Decisions
+1. 🟡 **"Not given" in the source interface: NaN rows, a flag per point, and the directions it lies in.** `Movement`
+   gains `horizontal_given` (bool, shape (N,)) and `horizontal_directions` (float, shape (K, 3)): the unit plan
+   directions along which the field's horizontal movement lies wherever it isn't given. A transverse source's
+   horizontal movement is along its tunnel's normal n by its own assumption (a transverse section, nothing along the
+   tunnel), so `toward_axis`, `constant_volume` and `None` all give K = 1, (n_x, n_y, 0); a superposition stacks its
+   sources'. A future source whose horizontal movement can point anywhere gives (1, 0, 0) and (0, 1, 0).
+   - **Why the directions are needed:** without them, every horizontal component would be lost, the lateral one too,
+     so a perpendicular pipe's resultant curvature (and so its bending check) would be undetermined, contrary to intent
+     decision 5. With them, u·e at a point that lacks horizontal movement is e_z times the depth row's value where
+     |e·d| ≤ 1e-10 for every listed direction d (the tolerance `critical_distances` already uses for
+     perpendicularity), and NaN otherwise. That is exact, not filled: the missing part contributes (e·n) u_n = 0.
+   - **Why NaN in the arrays, not zero with a mask:** any consumer that reads `displacement` directly, as the
+     cross-section does, gets NaN, never a zero that looks like a value (SPEC §10).
+   - Alternative: a per-point projector (N, 3, 3) onto the missing subspace. Equivalent for every source so far and
+     heavier; rejected for now.
+2. 🟡 **Which profile columns are NaN depends on the asset's orientation, not only "along".** This refines intent
+   decisions 3 and 5, which hold as written for a level asset crossing the tunnel square, the docs' case. With a
+   transverse source lacking horizontal movement:
+
+   | Asset | `along` and its strains | `vertical` and its slope, curvature | `lateral` and its slope, curvature |
+   |---|---|---|---|
+   | Level, perpendicular to the tunnel | NaN | given | given (zero) |
+   | Level, oblique | NaN | given | NaN |
+   | Level, parallel | given (zero) | given | NaN |
+   | Perpendicular, changing depth | NaN | NaN | given (zero) |
+
+   On an asset that changes depth, v = l × a has a horizontal part along n, so its vertical displacement includes
+   −sin α u_n: a pipe on a grade has no determined bending with `None`. The docs say so. A building's wall is level,
+   so only its along columns are affected.
+3. 🟡 **The flag comes from the source, verdict `"within"`.** A source made with `horizontal_movement=None` flags every
+   point it evaluates: "Horizontal movement not given (horizontal_movement=None): …; profile values that depend on it
+   are NaN, and checks that need them are not determined". In a superposition the flag is named for its source
+   (`Flag.source`), so only the source that lacks it is named. The verdict stays `"within"`: it isn't a validity limit
+   (as for an unchecked range, SPEC §5.2). Alternative: the profile flags only the stations whose columns are NaN;
+   rejected because with today's sources that is every station except on a parallel asset, and the source is what
+   knows why.
+4. 🟡 **A check is undetermined if any station in its range lacks a value it needs,** not only when all do: the extreme
+   over the rest could miss the peak. The test is on the analytical columns, so the discrete values' NaN near an end
+   (SPEC §7) doesn't make a check undetermined, and the ends flag keeps covering only those stations, not the ones
+   NaN because horizontal movement isn't given. Each check adds one flag naming the checks that aren't determined and
+   why.
+   - Continuous pipe: `axial_tension`, `axial_compression`, `tensile_strain`, `compressive_strain` undetermined where
+     axial strain isn't given; `bending` and `radius_of_curvature` where the resultant curvature isn't (decision 2).
+   - Jointed pipe: `joint_pullout` and its barrel's axial checks where axial movement isn't given, the outer opening
+     and the largest closure NaN; `joint_rotation` where the resultant rotation isn't.
+   - Building: each zone's `horizontal_strain`, `total_bending_strain`, `total_diagonal_strain` and `tensile_strain`
+     are NaN, `governed_by`, `category`, `label` and `severity` NA; every zone check and `damage_category` is NaN with
+     `passes` NA. Stage 1, the zones, Δ, Δ/L and the beam's bending and diagonal strains are unchanged. A NaN strain
+     never reaches `DamageCategories.category`, which would put it in the last band.
+5. 🟡 **The methods as named objects.** `constant_volume()` is named `"constant volume (Taylor 1995)"` and
+   `toward_axis()` `"toward the axis (O'Reilly & New 1982)"`, recorded through `record_method()` as
+   `horizontal_movement`. `None` is recorded as `"none"`, kind design judgment, given as `"none"`, as
+   `acceptable_category=None` is; `Sourced(None, source=...)` keeps its source. Each source states which methods it
+   accepts; another method is a `TypeError` that lists them, and for the surface trough given `constant_volume()` it
+   says why: constant volume needs the trough's change with depth, so use `toward_axis()` or `transverse_trough`.
+   - **Method records:** horizontal movement becomes its own `MethodRecord` on the source (equation and source),
+     split out of the trough's; with Oteo's widths, its source says it is garisenda's derivation (as today's
+     assumptions do). With `None` there is no horizontal movement record, and an assumption says it isn't given.
+   - The constant-volume and toward-the-axis assumptions move from the sources' `ASSUMPTIONS` to the methods'.
+6. 🟡 **Figures say "not given" where a quantity isn't.** In `gs.plot.profile`, a panel whose quantity is NaN because it
+   isn't given (horizontal movement, axial strain, combined strain; a building's horizontal strain and tensile strain
+   by zone) draws no line and carries a note, "Not given: <source>'s horizontal movement" or "Not determined:
+   horizontal movement not given", with `gid` `not_given:<panel>`. In `gs.plot.cross_section`, the horizontal panel
+   draws no combined trough and says so; each tunnel's own trough is still drawn where that tunnel gives it, since it
+   is its own value, not a partial sum. Alternative: leave such a tunnel's trough out too, so the panel shows nothing
+   that could be read as the combined movement.
+7. **The perpendicular bound, per method (intent decision 6).** For any transverse source and a straight, level pipe
+   at plan angle θ, along, vertical and lateral derivatives scale as sin²θ, sin²θ and sin²θ cos θ of the section's
+   derivatives along n, so the bound reduces to one inequality per source: the resultant curvature
+   sin²θ √(S''² + cos²θ u_n''²) and the combined strain never exceed the square crossing's peaks. It is checked
+   numerically for `toward_axis()` and for Loganathan & Poulos, as it was for `constant_volume()`. If one fails, the
+   guide and TODO #10 say for which, and this unit doesn't change the checks.
+8. **Settled by the intent, restated for the tests:** `transverse_trough` offers only `constant_volume()` for now, and
+   adding Eq. 3 later changes no call; the argument is required for both troughs even where one method is offered;
+   Loganathan & Poulos superposes only with its own kind, which always gives horizontal movement, so a superposition
+   with `None` is always of Gaussian troughs.
+
+### Sources
+No new equation or citation: each method's equation is today's, under its own `MethodRecord`.
+- **taylor1995:** Taylor (1995), p. 125, the constant-volume direction of movement toward a point 0.175 z₀/0.325 below
+  the axis. Verified 2026-11-04 (M2 (b), `docs/reference/sources.md`).
+- **mair_taylor1997:** Mair & Taylor (1997), p. 2362, 65 % of the movement toward the axis at the surface; horizontal
+  movement in sands. Verified 2026-11-04.
+- **oreilly_new1982:** O'Reilly & New (1982), horizontal movement toward the axis. 🔬 not yet verified (TODO #2); the
+  method says so, as today.
+- **loganathan_poulos1998:** Loganathan & Poulos (1998), Eq. 12, p. 850. Verified 2026-11-14.
+- **oteo2003:** Oteo et al. (2003) give no horizontal movement; `constant_volume()` with their widths is garisenda's
+  derivation, stated in the docstring.
+
+### Acceptance criteria
+Golden case G: an idealized tunnel z₀ = 20 m, D = 6 m, V_L = 1 %; the surface trough with k = 0.5 has i = 10 m,
+A = π·6²/4 = 28.274 m², S_max = V_L A/(√(2π) i) = 11.280 mm; at o = ±i, |dS/do| = S_max e^(−1/2)/i = 6.8416 × 10⁻⁴; at
+o = 0, d²S/do² = −S_max/i² = −1.1280 × 10⁻⁴ 1/m. Hand values to 5 figures, compared at 0.5 % plus half a unit in the
+last digit.
+
+1. **Required:** `transverse_trough` and `transverse_surface_trough` without `horizontal_movement` raise `TypeError`
+   naming it, saying what it depends on and how to write each choice; passed by position, it is refused (keyword-only).
+2. **Accepted methods:** `transverse_trough` accepts `constant_volume()` and `None`, and refuses `toward_axis()` with a
+   `TypeError` listing what it accepts; `transverse_surface_trough` accepts `toward_axis()` and `None`, and refuses
+   `constant_volume()` with the reason (decision 5); a non-method (a string, a number) is a `TypeError`. A
+   `Sourced(method, source=...)` and a `Sourced(None, source=...)` keep their source on the input record.
+3. **Unchanged with the method:** for every width method and for the surface trough, `evaluate()` with the method
+   equals today's field exactly (every array, `rtol=0`, `atol=0`), so every existing golden value passes unchanged, and
+   Loganathan & Poulos's results are unchanged. Inputs record `horizontal_movement` by name; the method's
+   `MethodRecord` and assumptions are on the result (decision 5).
+4. **The source without it:** with `horizontal_movement=None`, the x and y rows of `displacement`, `gradient`,
+   `hessian` and `third_derivative` are NaN at every point; the depth rows equal the method's exactly;
+   `horizontal_given` is all False; `horizontal_directions` is (n_x, n_y, 0); one `"within"` flag covers every point;
+   the verdicts are unchanged. Same for `transverse_trough` with each width method.
+5. **Profile, level and square (G, surface trough, `None`, a utility at depth 0, from −30 to +30 m):** `along`,
+   `along_strain` and `along_strain_gradient` are NaN at every station; `vertical` peaks at 11.280 mm at o = 0,
+   |`vertical_slope`| is 6.8416 × 10⁻⁴ at o = ±i and `vertical_curvature` −1.1280 × 10⁻⁴ 1/m at o = 0; `lateral` and
+   its derivatives are exactly 0. The same for `transverse_trough` at depth 2 m, against its `constant_volume()`
+   profile's vertical columns (equal to `rtol=1e-12`).
+6. **Profile, other orientations (decision 2's table):** level at 45° in plan: along and lateral columns NaN, vertical
+   columns equal to the method's; level and parallel to the tunnel at offset 5 m: `along` columns exactly 0, lateral
+   columns NaN; perpendicular, from depth 2 m to 4 m over 60 m: along and vertical columns NaN, lateral columns 0.
+   Each with `constant_volume()`'s profile as the comparison where given.
+7. **Superposition:** twin parallel troughs, one with `None`: at every point x and y rows NaN, `horizontal_given`
+   False, `horizontal_directions` both normals; vertical given and equal to the sum of the two vertical fields; the
+   flag is named for the `None` source only. Both with methods: unchanged from today, exactly. Two non-parallel
+   tunnels both with `None`: a level pipe square to one has lateral columns NaN.
+8. **Root-finding:** for a `None` source and for the superposition of 7, critical distances along every asset of 5–7
+   are found without NaN, RuntimeWarning or extra roots: on a level, square pipe, the surface trough's are exactly
+   0, ±i and ±√3 i in offset, as today; the superposition's are the
+   zeros of its given derivatives, equal to those found for the same troughs with methods for the vertical functions,
+   within 1e-9 m. The continuous pipe's added peaks and the jointed pipe's worst joints likewise use only given
+   functions.
+9. **Continuous pipe (G, `transverse_trough` at 2 m with `None`, a square pipe, every limit given):** `axial_tension`,
+   `axial_compression`, `tensile_strain` and `compressive_strain` have `value` and `utilization` NaN and `passes` NA;
+   `bending` and `radius_of_curvature` equal the `constant_volume()` check's rows (`rtol=1e-12`). A zero limit doesn't
+   change that. The ends flag covers only stations within h or h/2 of an end; a separate flag names the undetermined
+   checks. On the 45° pipe of 6, `bending` and `radius_of_curvature` are undetermined too.
+10. **Jointed pipe (same, pipe length 4 m):** `joint_pullout` is undetermined, `joint_opening`, `joint_outer_opening`
+    and the largest closure NaN; `joint_rotation` equals the `constant_volume()` check's.
+11. **Building (Jones (2022)'s worked-example geometry, as in `test_check_building.py`, with `None`):** Stage 1's
+    settlement and slope, each zone's ends, Δ, Δ/L, bending and diagonal strains equal the `constant_volume()` check's
+    (`rtol=1e-12`); horizontal and total strains and `tensile_strain` NaN; `governed_by`, `category`, `label` and
+    `severity` NA; every zone check and `damage_category` has `utilization` NaN and `passes` NA, and no category is
+    reported.
+12. **Views:** `Result.governing()`'s along rows are NaN, not zero; `gs.sweep` over volume loss with a `None` source
+    gives NaN utilization and NA passes for the undetermined checks in every row; `repr()` and `to_dict()` carry the
+    flags.
+13. **No warnings:** none of 4–12 raises a `RuntimeWarning` (the test suite errors on warnings).
+14. **Figures:** with `None`, `gs.plot.profile` of 9, 10 and 11 and `gs.plot.cross_section` of 5 and 7 draw no line in
+    the panels decision 6 names and carry the note (found by `gid`); every other panel draws as with the method.
+    Checked by eye at close-out.
+15. **The perpendicular bound:** a property test over θ in [5°, 90°], k or width method, depth and pipe size shows the
+    square crossing's peak resultant curvature and combined strains are never exceeded for `toward_axis()` and for
+    Loganathan & Poulos with ν in {0.25, 0.5}, at depths above the crown; or, if it fails, the guide and TODO #10 say
+    where.
+16. **Docs:** every example passes `horizontal_movement` explicitly; the docs build is strict-clean; the Below the
+    surface and Getting started guides describe the choice and `None`; `tests/test_published_text.py` passes.
