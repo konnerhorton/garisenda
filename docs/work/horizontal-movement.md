@@ -89,7 +89,8 @@ All six proposals agreed by the user.
 ## Spec
 
 The feature's rules live in SPEC §3, §4, §7, §9 and §10 and in the docstrings; this section says what changes and how
-it's tested. SPEC.md is edited once the 🟡 decisions below are settled, before the plan (list under "Changes").
+it's tested. Decisions 1–6 were settled on 2026-11-26 (all as proposed; for 6, each tunnel's own trough is
+still drawn), and SPEC.md updated with them (list under "Changes").
 
 ### Changes
 - **`gs.sources`:** two horizontal movement methods, `constant_volume()` and `toward_axis()`, instances of a new
@@ -131,7 +132,7 @@ it's tested. SPEC.md is edited once the 🟡 decisions below are settled, before
   covered.
 
 ### Decisions
-1. 🟡 **"Not given" in the source interface: NaN rows, a flag per point, and the directions it lies in.** `Movement`
+1. **"Not given" in the source interface: NaN rows, a flag per point, and the directions it lies in.** `Movement`
    gains `horizontal_given` (bool, shape (N,)) and `horizontal_directions` (float, shape (K, 3)): the unit plan
    directions along which the field's horizontal movement lies wherever it isn't given. A transverse source's
    horizontal movement is along its tunnel's normal n by its own assumption (a transverse section, nothing along the
@@ -146,7 +147,7 @@ it's tested. SPEC.md is edited once the 🟡 decisions below are settled, before
      cross-section does, gets NaN, never a zero that looks like a value (SPEC §10).
    - Alternative: a per-point projector (N, 3, 3) onto the missing subspace. Equivalent for every source so far and
      heavier; rejected for now.
-2. 🟡 **Which profile columns are NaN depends on the asset's orientation, not only "along".** This refines intent
+2. **Which profile columns are NaN depends on the asset's orientation, not only "along".** This refines intent
    decisions 3 and 5, which hold as written for a level asset crossing the tunnel square, the docs' case. With a
    transverse source lacking horizontal movement:
 
@@ -160,14 +161,14 @@ it's tested. SPEC.md is edited once the 🟡 decisions below are settled, before
    On an asset that changes depth, v = l × a has a horizontal part along n, so its vertical displacement includes
    −sin α u_n: a pipe on a grade has no determined bending with `None`. The docs say so. A building's wall is level,
    so only its along columns are affected.
-3. 🟡 **The flag comes from the source, verdict `"within"`.** A source made with `horizontal_movement=None` flags every
+3. **The flag comes from the source, verdict `"within"`.** A source made with `horizontal_movement=None` flags every
    point it evaluates: "Horizontal movement not given (horizontal_movement=None): …; profile values that depend on it
    are NaN, and checks that need them are not determined". In a superposition the flag is named for its source
    (`Flag.source`), so only the source that lacks it is named. The verdict stays `"within"`: it isn't a validity limit
    (as for an unchecked range, SPEC §5.2). Alternative: the profile flags only the stations whose columns are NaN;
    rejected because with today's sources that is every station except on a parallel asset, and the source is what
    knows why.
-4. 🟡 **A check is undetermined if any station in its range lacks a value it needs,** not only when all do: the extreme
+4. **A check is undetermined if any station in its range lacks a value it needs,** not only when all do: the extreme
    over the rest could miss the peak. The test is on the analytical columns, so the discrete values' NaN near an end
    (SPEC §7) doesn't make a check undetermined, and the ends flag keeps covering only those stations, not the ones
    NaN because horizontal movement isn't given. Each check adds one flag naming the checks that aren't determined and
@@ -180,7 +181,7 @@ it's tested. SPEC.md is edited once the 🟡 decisions below are settled, before
      are NaN, `governed_by`, `category`, `label` and `severity` NA; every zone check and `damage_category` is NaN with
      `passes` NA. Stage 1, the zones, Δ, Δ/L and the beam's bending and diagonal strains are unchanged. A NaN strain
      never reaches `DamageCategories.category`, which would put it in the last band.
-5. 🟡 **The methods as named objects.** `constant_volume()` is named `"constant volume (Taylor 1995)"` and
+5. **The methods as named objects.** `constant_volume()` is named `"constant volume (Taylor 1995)"` and
    `toward_axis()` `"toward the axis (O'Reilly & New 1982)"`, recorded through `record_method()` as
    `horizontal_movement`. `None` is recorded as `"none"`, kind design judgment, given as `"none"`, as
    `acceptable_category=None` is; `Sourced(None, source=...)` keeps its source. Each source states which methods it
@@ -190,7 +191,7 @@ it's tested. SPEC.md is edited once the 🟡 decisions below are settled, before
      split out of the trough's; with Oteo's widths, its source says it is garisenda's derivation (as today's
      assumptions do). With `None` there is no horizontal movement record, and an assumption says it isn't given.
    - The constant-volume and toward-the-axis assumptions move from the sources' `ASSUMPTIONS` to the methods'.
-6. 🟡 **Figures say "not given" where a quantity isn't.** In `gs.plot.profile`, a panel whose quantity is NaN because it
+6. **Figures say "not given" where a quantity isn't.** In `gs.plot.profile`, a panel whose quantity is NaN because it
    isn't given (horizontal movement, axial strain, combined strain; a building's horizontal strain and tensile strain
    by zone) draws no line and carries a note, "Not given: <source>'s horizontal movement" or "Not determined:
    horizontal movement not given", with `gid` `not_given:<panel>`. In `gs.plot.cross_section`, the horizontal panel
