@@ -7,9 +7,20 @@ from fractions import Fraction
 from typing import Any
 
 import numpy as np
-import numpy.typing as npt
 import pandas as pd
 
+from garisenda._checks import (
+    TIE,
+    Along,
+    FloatArray,
+    add_stations,
+    along_line,
+    check_utilization,
+    extreme,
+    read_interaction,
+    read_limit,
+    read_profile,
+)
 from garisenda._inputs import (
     InputRecord,
     Sourced,
@@ -39,19 +50,6 @@ from garisenda.sources._transverse_trough import (
     CRITICAL_DISTANCE_SAMPLING,
     CRITICAL_DISTANCE_TOLERANCE,
 )
-from garisenda.utilities._continuous_pipe import (
-    TIE,
-    Along,
-    _add_stations,
-    _read_interaction,
-    _read_limit,
-    _read_profile,
-    _utilization,
-    along_line,
-    extreme,
-)
-
-FloatArray = npt.NDArray[np.float64]
 
 DEFLECTION_TOLERANCE = 1e-9
 """The length in m to which each zone's Delta is located."""
@@ -337,7 +335,7 @@ def check_building(
     0.3, compressive eps_h is used with its sign, movement across the wall
     isn't assessed, and Stage 1 is taken at foundation level along the wall.
     """
-    building, source = _read_profile(profile, "check_building", Building)
+    building, source = read_profile(profile, "check_building", Building)
     beam, beam_record = record_method(
         "beam_method",
         beam_method,
@@ -359,12 +357,12 @@ def check_building(
         )
     categories, categories_record = _read_categories(category_limits)
     cut, cutoff_record = _read_cutoff(cutoff)
-    settlement, settlement_record = _read_limit(
+    settlement, settlement_record = read_limit(
         "settlement_limit", settlement_limit, unit="m", plain_number="read as SI"
     )
-    slope, slope_record = _read_limit("slope_limit", slope_limit)
+    slope, slope_record = read_limit("slope_limit", slope_limit)
     acceptable, acceptable_record = _read_acceptable(acceptable_category, categories)
-    interaction_record = _read_interaction(interaction, "wall")
+    interaction_record = read_interaction(interaction, "wall")
     _, poisson_record = record(
         "poisson_ratio",
         POISSON_RATIO,
@@ -382,7 +380,7 @@ def check_building(
         for zone in zones
         if math.isfinite(zone.deflection_distance)
     ]
-    distance, is_critical = _add_stations(
+    distance, is_critical = add_stations(
         profile.values["distance"].to_numpy(dtype=np.float64),
         profile.values["critical"].to_numpy(dtype=bool),
         np.array(stations, dtype=np.float64),
@@ -777,7 +775,7 @@ def _stage_1(
         if name == "slope":
             found = np.abs(found)
         value, where = extreme(found, distance, 1)
-        utilization, passes = _utilization(value, limit, smallest=False)
+        utilization, passes = check_utilization(value, limit, smallest=False)
         rows.append(
             {
                 "check": name,
@@ -799,7 +797,7 @@ def _zone_checks(zone_rows: list[dict[str, Any]], limit: float) -> list[dict[str
     for zone in zone_rows:
         rows.append(_strain_check(f"zone_{zone['zone']}", zone, limit))
     if not zone_rows:
-        utilization, passes = _utilization(
+        utilization, passes = check_utilization(
             math.nan, limit, smallest=False, determined=False
         )
         rows.append(
@@ -826,7 +824,7 @@ def _zone_checks(zone_rows: list[dict[str, Any]], limit: float) -> list[dict[str
 
 def _strain_check(name: str, zone: dict[str, Any], limit: float) -> dict[str, Any]:
     value = float(zone["tensile_strain"])
-    utilization, passes = _utilization(value, limit, smallest=False)
+    utilization, passes = check_utilization(value, limit, smallest=False)
     return {
         "check": name,
         "value": value,

@@ -442,7 +442,7 @@ def test_a_zero_limit_allows_nothing():
 
 
 def test_a_zero_limit_passes_a_zero_value():
-    from garisenda.utilities._continuous_pipe import _utilization
+    from garisenda._checks import check_utilization as _utilization
 
     assert _utilization(0.0, 0.0, smallest=False) == (0.0, True)
     assert _utilization(1e-9, 0.0, smallest=False) == (math.inf, False)

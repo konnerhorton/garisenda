@@ -7,6 +7,18 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from garisenda._checks import (
+    FloatArray,
+    along_line,
+    check_utilization,
+    extreme,
+    interval_assumption,
+    read_interaction,
+    read_limit,
+    read_limits,
+    read_profile,
+    unlimited_assumption,
+)
 from garisenda._inputs import InputRecord, Sourced, judgments, preset_caveats, record
 from garisenda._result import CHECK_TYPES, Result, checks_frame
 from garisenda._units import units
@@ -23,19 +35,7 @@ from garisenda.utilities._continuous_pipe import (
 from garisenda.utilities._continuous_pipe import (
     METHOD as BARREL_METHOD,
 )
-from garisenda.utilities._continuous_pipe import (
-    FloatArray,
-    _barrel,
-    _interval_assumption,
-    _read_interaction,
-    _read_limit,
-    _read_limits,
-    _read_profile,
-    _unlimited_assumption,
-    _utilization,
-    along_line,
-    extreme,
-)
+from garisenda.utilities._continuous_pipe import barrel
 from garisenda.utilities._utility import Utility
 
 METHOD = MethodRecord(
@@ -250,30 +250,30 @@ def check_jointed_pipe(
     as Bracegirdle et al. (1996), p. 661 allow; rigid joints for the
     barrel's strain, p. 663.
     """
-    utility, source = _read_profile(profile, "check_jointed_pipe", Utility)
+    utility, source = read_profile(profile, "check_jointed_pipe", Utility)
     type_name, type_record = _read_pipe_type(pipe_type)
     length, length_record = _pipe_length(pipe_lengths, type_name, utility)
-    interaction_record = _read_interaction(interaction)
-    rotation_limit, rotation_record = _read_limit(
+    interaction_record = read_interaction(interaction)
+    rotation_limit, rotation_record = read_limit(
         "joint_rotation_limit",
         joint_rotation_limit,
         unit="radian",
         plain_number="refuse",
     )
-    pullout_limit, pullout_record = _read_limit(
+    pullout_limit, pullout_record = read_limit(
         "joint_pullout_limit",
         joint_pullout_limit,
         unit="m",
         plain_number="read as SI",
     )
-    limits, limit_records = _read_limits(
+    limits, limit_records = read_limits(
         tensile_strain_limit=tensile_strain_limit,
         compressive_strain_limit=compressive_strain_limit,
         bending_strain_limit=bending_strain_limit,
         radius_of_curvature_limit=radius_of_curvature_limit,
     )
     pipe = _length(utility)
-    values, flags, validity, checks = _barrel(
+    values, flags, validity, checks = barrel(
         profile,
         utility,
         source,
@@ -299,9 +299,9 @@ def check_jointed_pipe(
 
     assumptions = [
         *BARREL_ASSUMPTIONS,
-        _interval_assumption(length, f"the pipe length L = {length:g} m"),
+        interval_assumption(length, f"the pipe length L = {length:g} m"),
         *JOINT_ASSUMPTIONS,
-        *_unlimited_assumption(
+        *unlimited_assumption(
             {
                 "joint_rotation_limit": rotation_limit,
                 "joint_pullout_limit": pullout_limit,
@@ -576,7 +576,7 @@ def _joint_checks(
     ):
         column_values: FloatArray = values[column].to_numpy(dtype=np.float64)
         value, at = extreme(column_values, distance, 1)
-        utilization, passes = _utilization(
+        utilization, passes = check_utilization(
             value, limit, smallest=False, determined=determined
         )
         rows.append(
