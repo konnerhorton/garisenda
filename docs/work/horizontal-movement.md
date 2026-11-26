@@ -285,3 +285,139 @@ last digit.
     where.
 16. **Docs:** every example passes `horizontal_movement` explicitly; the docs build is strict-clean; the Below the
     surface and Getting started guides describe the choice and `None`; `tests/test_published_text.py` passes.
+
+## Plan
+
+Twelve build commits, each with lint, format, mypy and the tests green (`uv run ruff check . && uv run ruff format
+--check . && uv run mypy && uv run pytest`). Sessions: steps 1–9 on Opus (a new session after step 5 is a good break),
+10–11 on Sonnet, 12 on Opus. New test helpers (a source with `horizontal_movement=None`, the golden case G) go in
+`tests/doubles.py`. Acceptance criterion 13 (no `RuntimeWarning`) is checked by every step's tests, since warnings are
+errors.
+
+### 1. `horizontal-movement: move the checks' shared helpers to one module` (Opus)
+A refactor, no change in behavior (TODO #26's bullet, intent constraint).
+- `src/garisenda/_checks.py` (new): `FloatArray`, `TIE`, `Along`, `along_line`, `extreme`, `_utilization`,
+  `_read_profile`, `_read_interaction`, `_read_limit`, `_read_limits`, `_interval_assumption`,
+  `_unlimited_assumption`, `_add_stations`, moved from `utilities/_continuous_pipe.py` without the leading underscore
+  (they're shared now; the module itself is private).
+- `src/garisenda/utilities/_continuous_pipe.py`, `utilities/_jointed_pipe.py`, `buildings/_check.py`: import from
+  `garisenda._checks`. The jointed pipe still takes `METHOD`, `ASSUMPTIONS` and the barrel from the continuous pipe,
+  renamed `barrel`, since the barrel is the continuous-pipe check.
+- Tests: the suite, unchanged.
+
+### 2. `horizontal-movement: make horizontal movement a required method` (Opus)
+- `src/garisenda/sources/_horizontal_movement.py` (new): `HorizontalMovement` (name, equations, source, assumptions),
+  frozen, made only by `constant_volume()` and `toward_axis()`, named as in decision 5; their equations and sources from
+  today's trough method records, and the constant-volume and toward-the-axis assumptions moved from the sources'
+  `ASSUMPTIONS`. With Oteo's widths, the constant-volume record's source says it is garisenda's derivation.
+- `sources/_transverse_trough.py`, `sources/_transverse.py`: `horizontal_movement` required, keyword-only, in
+  `@judgments` (what it depends on, how to write each choice); read with `record_method()`; another method or a
+  non-method is a `TypeError` listing what each source accepts, with decision 5's reason for `constant_volume()` on the
+  surface trough. The field is unchanged; horizontal movement becomes its own `MethodRecord` after the trough's.
+- `sources/_loganathan_poulos.py`: docstring only (Eq. 12 comes with the solution, no argument).
+- `sources/__init__.py`, `src/garisenda/_sweep.py` (its docstring examples), `sources/_superposition.py` (docstring
+  examples): exports and calls.
+- Every call in `tests/` and `docs/site/examples/` (about 80) passes `constant_volume()` or `toward_axis()`, so the
+  suite and the docs build stay green; the guides' prose waits for step 11. Over 300 lines, mostly one-line call edits.
+- Tests: `tests/sources/test_horizontal_movement.py` (new): AC 1, AC 2 for the two methods, AC 3 (each source with its
+  method against a frozen copy of today's field, `rtol=0`, `atol=0`, every width method; inputs, method records and
+  assumptions on a result). Existing golden values unchanged (AC 3).
+
+### 3. `horizontal-movement: resolve movements through one helper` (Opus)
+No change in behavior: every source still gives horizontal movement.
+- `sources/_movement.py`: `Movement.horizontal_given` (N,) and `horizontal_directions` (K, 3), shape-checked in
+  `__post_init__`; a function `resolved(movement, e, a, order)` (name to settle in the build) returning d^n(u·e)/ds^n
+  for n = 0–3 along a, with decision 1's rule (the depth row's part where |e·d| ≤ 1e-10 for every listed d, else NaN,
+  only at points where `horizontal_given` is False). The tolerance is `_critical.py`'s perpendicularity tolerance,
+  shared, not copied.
+- `sources/_transverse.py`, `_transverse_trough.py`, `_loganathan_poulos.py`: fill both fields (all True; the tunnel's
+  normal). `_superposition.py`: AND of `horizontal_given`, stacked directions with duplicates removed.
+- Consumers switch to the helper: `profile/_movement_profile.py:profile_rows`, `sources/_critical.py:_derivatives`,
+  `_checks.py:along_line` (and `buildings/_check.py`'s `displacement @ v`), `plot/_cross_section.py`'s horizontal
+  panel. No consumer projects the arrays itself any more (grep for `@ a`, `einsum` over `movement.` in the build).
+- Tests: `tests/sources/test_movement.py` (new): the helper against today's projections for random e and a; the
+  shape checks; the fields on each source and on a superposition of non-parallel tunnels. The suite unchanged.
+
+### 4. `horizontal-movement: accept None for no horizontal movement` (Opus)
+- `sources/_transverse.py`, `_transverse_trough.py`: `horizontal_movement=None` (and `Sourced(None, ...)`) accepted,
+  recorded as `"none"`, kind design judgment (as `acceptable_category=None`); x and y rows of every array NaN,
+  `horizontal_given` False, one `"within"` flag over every point with decision 3's text, an assumption that it isn't
+  given, no horizontal `MethodRecord`.
+- `sources/_superposition.py`: a source's NaN rows propagate (the sum already does; check `_sum` keeps NaN and emits no
+  warning); the flag is named for its source.
+- Tests: `test_horizontal_movement.py`: AC 2 for `None` and `Sourced(None, ...)`, AC 4 (each width method and the
+  surface trough). `tests/sources/test_superposition.py`: AC 7's source-level part (rows, given, directions, the
+  vertical sum, the flag's name; both with methods unchanged exactly).
+
+### 5. `horizontal-movement: give profiles and critical distances without it` (Opus)
+- `sources/_critical.py`: `find_critical_distances` and `find_zeros` skip a function that is NaN at every sample, and
+  set scales from finite values only (`np.nanmax` guarded so an all-NaN column gives no scale and no warning).
+- `profile/_movement_profile.py`: NaN columns come from the helper; no extra code expected beyond a docstring on which
+  columns can be NaN.
+- Tests: `tests/profile/test_movement_profile.py`: AC 5 (golden G, surface trough and `transverse_trough` at 2 m), AC 6
+  (45°, parallel at offset 5 m, perpendicular from 2 m to 4 m). `tests/sources/test_critical.py`: AC 8's source part
+  (exactly 0, ±i, ±√3 i; the superposition's vertical zeros within 1e-9 m of the same troughs with methods; no NaN, no
+  extra roots), and AC 7's last case (non-parallel tunnels, lateral NaN).
+
+### 6. `horizontal-movement: leave pipe checks undetermined without it` (Opus)
+- `utilities/_continuous_pipe.py`: `_peaks` searches only finite functions; `_checks`/`governing_value` make a check
+  undetermined if any row of its analytical column in range is NaN (decision 4), without the ends flag's stations
+  being affected; one flag naming the undetermined checks; docstring.
+- `utilities/_jointed_pipe.py`: `_joint_peaks` likewise; `joint_pullout`, the opening, outer opening and largest
+  closure NaN where axial movement isn't given; `joint_rotation` where the resultant rotation isn't; the barrel follows
+  from the continuous pipe; docstring.
+- Tests: `tests/utilities/test_continuous_pipe.py`: AC 9 (square and 45°, a zero limit, the two flags).
+  `tests/utilities/test_jointed_pipe.py`: AC 10. Both: AC 8's checks part (added peaks and worst joints without NaN).
+
+### 7. `horizontal-movement: leave the building's damage undetermined without it` (Opus)
+- `buildings/_check.py`: `_zone_row` gives NaN horizontal, total and tensile strains and NA `governed_by`, `category`,
+  `label`, `severity` when ε_h isn't given, never calling `DamageCategories.category` with NaN; `_zone_checks`,
+  `_strain_check` and the damage category give NaN utilization and NA passes; one flag; docstring (the rule SPEC §7
+  states for buildings).
+- Tests: `tests/buildings/test_check_building.py`: AC 11 on Jones (2022)'s geometry against the `constant_volume()`
+  check (`rtol=1e-12`).
+
+### 8. `horizontal-movement: carry undetermined checks through the views` (Opus)
+- `src/garisenda/_result.py`, `src/garisenda/_sweep.py`: only if the tests show a NaN read as zero or a NA pass
+  dropped; otherwise tests only.
+- Tests: `tests/test_result.py` (`governing()`'s along rows NaN, `repr()` and `to_dict()` carry the flags),
+  `tests/test_sweep.py` (a sweep over volume loss with a `None` source): AC 12.
+
+### 9. `horizontal-movement: check the perpendicular bound for each method` (Opus)
+- `tests/utilities/test_perpendicular_bound.py` (new): AC 15, a Hypothesis test over θ in [5°, 90°], k or width method,
+  depth above the crown and pipe size, for `constant_volume()`, `toward_axis()` and Loganathan & Poulos with ν in {0.25,
+  0.5}: the oblique pipe's peak resultant curvature and combined strains never exceed the square crossing's.
+- If one fails: the test asserts where it holds and marks the failing case, and the Continuous pipes guide and TODO
+  #10 record it in step 11 and 12; the checks don't change (decision 7). Stop and tell the user before going on.
+
+### 10. `horizontal-movement: say "not given" in the figures` (Sonnet)
+- `src/garisenda/plot/_profile.py`, `plot/_building.py`, `plot/_panel.py` (a shared note helper if it fits, `_note`
+  exists in `_building.py`): a panel whose quantity is all NaN because it isn't given draws no line and carries the
+  note with `gid` `not_given:<panel>` (decision 6).
+- `plot/_cross_section.py`: the horizontal panel draws no combined trough and says so; each tunnel's own trough is
+  drawn where that tunnel gives it.
+- Tests: `tests/plot/test_profile.py`, `test_building_profile.py`, `test_cross_section.py`: AC 14 by `gid`, and every
+  other panel as with the method. `rcParams` unchanged, as the plot tests already check.
+
+### 11. `horizontal-movement: document the horizontal movement methods` (Sonnet)
+- `docs/site/guides/below-the-surface.md`: the horizontal movement section becomes the choice (the two methods,
+  `None`, and Bracegirdle et al.'s Eq. 3 not offered yet, with why, in published wording: no TODO or SPEC references).
+- `docs/site/getting-started.md`: the argument where the surface trough is first used.
+- `docs/site/guides/continuous-pipes.md`: "A perpendicular pipe bounds an oblique one" names the methods step 9
+  covered; a pipe on a grade has no determined bending with `None` (decision 2).
+- `docs/site/guides/buildings.md`, `guides/sweep.md`, `figures/cross-section.md`, `docs/site/reference/sources.md`:
+  wherever a trough call or its horizontal movement is described.
+- `CHANGELOG.md`, Unreleased, Changed: the required argument, `None`, what checks do without it.
+- Tests: AC 16, the docs build (`uv run --group docs python docs/prepare_site.py && uv run --group docs zensical build
+  --clean --strict`, no `griffe:` warning), `tests/test_published_text.py`.
+
+### 12. `horizontal-movement: close out` (Opus)
+- Look at the figures in `docs/site/img/generated/` against SPEC §9 and decision 6 (AC 14's eye check), and fix any
+  in this commit.
+- Every acceptance criterion reported met or not, with evidence; Python 3.13 and 3.14, and the oldest dependency
+  versions (CLAUDE.md's commands).
+- `docs/TODO.md`: #31 deleted (it is in SPEC now); #26's "Before TODO #31's build" bullet deleted; #4's Eq. 3 bullet
+  says it would be a `horizontal_movement` method for `transverse_trough`; #10's "Shown for one trough" names the
+  methods covered.
+- `SPEC.md`: only what the build changed or settled. `STATUS.md`: the unit under Done, Next is M5. `CLAUDE.md`: a
+  convention if one emerged.
