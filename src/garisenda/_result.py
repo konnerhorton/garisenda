@@ -398,7 +398,10 @@ class Result:
                 for name, short in names:
                     row = governing.loc[name]
                     if not math.isfinite(row["value"]):
-                        parts.append(f"{short} none")
+                        # NaN in the column means it isn't given, not that
+                        # nothing of this sign was found.
+                        missing = values[row["column"]].isna().any()
+                        parts.append(f"{short} {'not given' if missing else 'none'}")
                         continue
                     where = (
                         ""
@@ -496,6 +499,13 @@ def _building_lines(result: "Result") -> list[str]:
     lines.append("  stage 2:")
     zones = {zone.zone: zone for zone in result.zones.itertuples(index=False)}
     for zone in zones.values():
+        if math.isnan(zone.tensile_strain):
+            lines.append(
+                f"    zone {zone.zone}: {zone.mode}, L {zone.length:.4g} m, "
+                f"Delta/L {zone.deflection_ratio:.4g}, eps_h not given, tensile "
+                "strain and category not determined"
+            )
+            continue
         kind = "eps_bt" if zone.governed_by == "bending" else "eps_dt"
         lines.append(
             f"    zone {zone.zone}: {zone.mode}, L {zone.length:.4g} m, "
@@ -506,7 +516,8 @@ def _building_lines(result: "Result") -> list[str]:
     row = checks.get("damage_category")
     if row is not None:
         if row.zone is pd.NA:
-            lines.append("    damage_category: not determined, no zone assessed")
+            why = "eps_h not given" if zones else "no zone assessed"
+            lines.append(f"    damage_category: not determined, {why}")
         else:
             governing = zones[row.zone]
             lines.append(
@@ -519,11 +530,12 @@ def _building_lines(result: "Result") -> list[str]:
 def _check_text(check: Any) -> str:
     """Return a check's line of the summary, after its name."""
     if not math.isfinite(check.value):
-        return (
-            "not determined"
-            if check.passes is pd.NA and math.isfinite(check.limit)
-            else "none"
-        )
+        # Not determined: NA with a limit, or no governed_by (a value that
+        # isn't given at some station), with or without one.
+        undetermined = (
+            check.passes is pd.NA and math.isfinite(check.limit)
+        ) or pd.isna(check.governed_by)
+        return "not determined" if undetermined else "none"
     unit = _unit(check.unit)
     text = f"{check.value:.5g}{unit}"
     if math.isfinite(check.governing_distance):

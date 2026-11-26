@@ -232,9 +232,10 @@ def check_jointed_pipe(
         the ``"within"`` flag. ``checks`` has the continuous check's six
         rows, then ``joint_rotation`` (the largest theta, unit rad) and
         ``joint_pullout`` (the largest positive Delta, unit m), with only
-        their ``discrete`` fields: ``governed_by`` is ``"discrete"``. A pipe
-        too short for any joint (l < 2L for rotation, l < L for the
-        opening) has that check's value NaN and ``passes`` NA; where
+        their ``discrete`` fields: ``governed_by`` is ``"discrete"``, NA
+        where the check isn't determined. A pipe too short for any joint
+        (l < 2L for rotation, l < L for the opening) has that check's value
+        NaN and ``passes`` NA; where
         positions exist but none opens, the pullout is NaN and passes.
         Where the source gives no horizontal movement along the pipe
         (``horizontal_movement=None``), the opening, outer opening and
@@ -604,7 +605,7 @@ def _joint_checks(
                 "utilization": utilization,
                 "governing_distance": at,
                 "passes": passes,
-                "governed_by": "discrete",
+                "governed_by": "discrete" if is_determined else None,
                 "analytical": math.nan,
                 "analytical_distance": math.nan,
                 "discrete": value,

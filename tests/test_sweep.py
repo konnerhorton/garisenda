@@ -4,7 +4,7 @@ from dataclasses import dataclass, replace
 import numpy as np
 import pandas as pd
 import pytest
-from doubles import linear_width_double
+from doubles import continuous_check, golden_line, golden_tunnel, linear_width_double
 
 import garisenda as gs
 from garisenda._inputs import record_method
@@ -802,3 +802,36 @@ def test_a_sweep_of_poissons_ratio():
     np.testing.assert_allclose(
         table["largest_settlement"], [0.0126, 0.0108, 0.009], rtol=1e-12
     )
+
+
+# horizontal-movement spec, AC 12: a sweep with a source without horizontal
+# movement keeps its undetermined checks undetermined in every row.
+
+
+def test_a_sweep_without_horizontal_movement():
+    def run(volume_loss):
+        profile = gs.movement_profile(
+            golden_line((0, -30, 2), (0, 30, 2)),
+            gs.sources.transverse_trough(
+                golden_tunnel(),
+                volume_loss=volume_loss,
+                trough_width=gs.sources.mair_trough_width(),
+                horizontal_movement=None,
+            ),
+            spacing=1.0,
+        )
+        return continuous_check(profile)
+
+    table = gs.sweep(run, vary={"volume_loss": [0.5, 1.0, 1.5] * u.percent})
+    assert table["error"].isna().all()
+    for name in ("axial_tension", "axial_compression", "tensile_strain"):
+        assert table[name].isna().all(), name
+        assert table[f"{name}_utilization"].isna().all(), name
+        assert table[f"{name}_passes"].isna().all(), name
+    for name in ("largest_tension", "largest_compression"):
+        assert table[name].isna().all(), name
+    assert table["bending"].notna().all()
+    assert table["bending_passes"].notna().all()
+    direct = run(1 * u.percent)
+    assert any(f.reason.startswith("Not determined") for f in direct.warnings)
+    assert (table["warnings"] == len(direct.warnings)).all()

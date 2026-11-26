@@ -446,3 +446,7 @@ No change in behavior: every source still gives horizontal movement.
   flag names them too (`barrel(..., extra_needs=...)`). Case G's utility builder is `golden_line` in `tests/doubles.py`.
 - Step 7: AC 11 compares against `toward_axis()`, not `constant_volume()`: Jones (2022)'s case is a surface trough. The
   zone checks keep their `zone` number with `category` NA; `damage_category` has `zone` NA too.
+- Step 8: `_result.py` changed after all: `repr` said "tension none" for an along column that isn't given (now "not
+  given"), "none" for an undetermined check with no limit (now "not determined", keyed on `governed_by` NA, so an
+  undetermined joint check's `governed_by` is NA too), and a zone without ε_h printed `nan`. `gs.sweep` needed no
+  change.
