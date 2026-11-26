@@ -120,3 +120,43 @@ def building_check(profile):
         acceptable_category=2,
         interaction="greenfield",
     )
+
+
+# Golden case G of the horizontal-movement spec: z0 = 20 m, D = 6 m, V_L = 1 %;
+# the surface trough with k = 0.5 has i = 10 m and S_max = 11.280 mm.
+G_TROUGH_WIDTH = 10.0
+G_MAXIMUM_SETTLEMENT = 11.280e-3
+G_SLOPE_AT_I = 6.8416e-4
+G_CURVATURE_AT_AXIS = -1.1280e-4
+
+
+def golden_tunnel(**changes):
+    """Case G's tunnel: on the y axis, z0 = 20 m, D = 6 m."""
+    arguments = {
+        "reference_point": (0, 0),
+        "azimuth": 0 * gs.units.degree,
+        "diameter": 6.0,
+        "axis_depth": 20.0,
+    }
+    arguments.update(changes)
+    return gs.sources.IdealizedTunnel(**arguments)
+
+
+def surface_trough(horizontal_movement, tunnel=None):
+    """Case G's surface trough, k = 0.5, V_L = 1 %."""
+    return gs.sources.transverse_surface_trough(
+        tunnel or golden_tunnel(),
+        volume_loss=1 * gs.units.percent,
+        trough_width_parameter=0.5,
+        horizontal_movement=horizontal_movement,
+    )
+
+
+def trough_at_depth(horizontal_movement, tunnel=None, width=None):
+    """Case G's tunnel with the trough at depth, Mair's width unless given."""
+    return gs.sources.transverse_trough(
+        tunnel or golden_tunnel(),
+        volume_loss=1 * gs.units.percent,
+        trough_width=width or gs.sources.mair_trough_width(),
+        horizontal_movement=horizontal_movement,
+    )

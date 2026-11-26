@@ -574,3 +574,75 @@ def test_two_loganathan_poulos_sources_add():
             getattr(total, name), getattr(a, name) + getattr(b, name), rtol=1e-14
         )
     assert ASSUMPTION in both.assumptions
+
+
+# horizontal-movement spec, AC 7 (the source's part): one source without it.
+
+
+def twins_one_without(at_depth=False):
+    north = north_tunnel()
+    south = north.parallel(offset=15.0, diameter=6.0, axis_depth=30.0)
+    if at_depth:
+
+        def make(tunnel, horizontal_movement):
+            return gs.sources.transverse_trough(
+                tunnel,
+                volume_loss=1 * u.percent,
+                trough_width=gs.sources.mair_trough_width(),
+                horizontal_movement=horizontal_movement,
+            )
+
+        method = gs.sources.constant_volume()
+    else:
+
+        def make(tunnel, horizontal_movement):
+            return gs.sources.transverse_surface_trough(
+                tunnel,
+                volume_loss=1 * u.percent,
+                trough_width_parameter=0.5,
+                horizontal_movement=horizontal_movement,
+            )
+
+        method = gs.sources.toward_axis()
+    return (
+        gs.superpose(north=make(north, method), south=make(south, None)),
+        make(north, method),
+        make(south, None),
+    )
+
+
+@pytest.mark.parametrize("at_depth", [False, True])
+def test_one_source_without_horizontal_movement(at_depth):
+    source, north, south = twins_one_without(at_depth)
+    x = np.linspace(-30, 45, 31)
+    y = np.full_like(x, 4.0)
+    depth = np.full_like(x, 2.0 if at_depth else 0.0)
+    movement = source.evaluate(x=x, y=y, depth=depth)
+    parts = [part.evaluate(x=x, y=y, depth=depth) for part in (north, south)]
+    for field in ("displacement", "gradient", "hessian", "third_derivative"):
+        array = getattr(movement, field)
+        assert np.isnan(array[:, :2]).all()
+        np.testing.assert_array_equal(
+            array[:, 2], getattr(parts[0], field)[:, 2] + getattr(parts[1], field)[:, 2]
+        )
+    assert not movement.horizontal_given.any()
+    np.testing.assert_array_equal(
+        movement.horizontal_directions, [[*north.tunnel.normal, 0.0]]
+    )
+    (flag,) = [flag for flag in movement.flags if "not given" in flag.reason]
+    assert flag.source == "south"
+    assert flag.points == tuple(range(x.size))
+
+
+def test_both_with_methods_unchanged():
+    source = case_a()
+    x = np.linspace(-30, 45, 31)
+    y, depth = np.zeros_like(x), np.zeros_like(x)
+    movement = source.evaluate(x=x, y=y, depth=depth)
+    parts = [part.evaluate(x=x, y=y, depth=depth) for part in source.sources.values()]
+    for field in ("displacement", "gradient", "hessian", "third_derivative"):
+        np.testing.assert_array_equal(
+            getattr(movement, field),
+            np.sum([getattr(part, field) for part in parts], axis=0),
+        )
+    assert movement.horizontal_given.all()

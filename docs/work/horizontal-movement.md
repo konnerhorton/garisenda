@@ -435,3 +435,7 @@ No change in behavior: every source still gives horizontal movement.
   K). There was no named perpendicularity tolerance in `_critical.py`: the 1e-10 was inline in
   `TransverseSurfaceTrough.critical_distances`; it is now `PERPENDICULAR_TOLERANCE` in `_movement.py`, used by both.
   `Along.derivatives` returns the (N, 3) components along, vertical and lateral, not the raw displacement.
+- Step 4: AC 7's twin troughs are parallel, so their normals are one direction and `horizontal_directions` has one row
+  (duplicates removed), not two; the test checks that. A source with `None` computes its field as with the method and
+  then sets the x and y rows to NaN (`without_horizontal`): feeding NaN u_n into `section_tensors` would make the depth
+  rows NaN too (NaN × 0).

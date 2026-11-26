@@ -1,8 +1,11 @@
 """Where a Gaussian trough's horizontal movement comes from: the methods."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
-from garisenda._inputs import InputRecord, record_method
+import numpy as np
+
+from garisenda._inputs import InputRecord, Sourced, record_method
+from garisenda.sources._movement import Flag, MethodRecord, Movement
 
 CONSTANT_VOLUME_NAME = "constant volume (Taylor 1995)"
 TOWARD_AXIS_NAME = "toward the axis (O'Reilly & New 1982)"
@@ -126,14 +129,42 @@ def toward_axis() -> HorizontalMovement:
     )
 
 
+NOT_GIVEN = (
+    "Horizontal movement not given (horizontal_movement=None): the trough gives "
+    "settlement only; profile values that depend on it are NaN, and checks that "
+    "need them are not determined."
+)
+NOT_GIVEN_LIMIT = "a horizontal movement method"
+NOT_GIVEN_ASSUMPTION = (
+    "Horizontal movement isn't given (horizontal_movement=None): only settlement "
+    "is computed, and nothing is assumed about how the ground moves horizontally."
+)
+NONE_HOW = (
+    " Or write horizontal_movement=None for none: settlement only, and the "
+    "checks that need horizontal movement aren't determined."
+)
+
+
 def read_horizontal_movement(
-    value: object, *, function: str, accepted: tuple[str, ...], how: str, why: str = ""
-) -> tuple[HorizontalMovement, InputRecord]:
+    value: object,
+    *,
+    function: str,
+    accepted: tuple[str, ...],
+    how: str,
+    why: dict[str, str] | None = None,
+) -> tuple[HorizontalMovement | None, InputRecord]:
     """Record a trough's horizontal movement method, or raise `TypeError`.
 
     `accepted` names the methods `function` takes; another method is refused
-    with `why`, if given, and `how`.
+    with its reason in `why`, if there is one, and `how`. None, plain or in
+    a `Sourced`, is no horizontal movement, recorded as ``"none"``.
     """
+    unwrapped = value.value if isinstance(value, Sourced) else value
+    if unwrapped is None:
+        source = value.source if isinstance(value, Sourced) else None
+        return None, InputRecord(
+            "horizontal_movement", "none", "design judgment", "none", source
+        )
     method, entry = record_method(
         "horizontal_movement",
         value,
@@ -142,9 +173,61 @@ def read_horizontal_movement(
         how=how,
     )
     if method.name not in accepted:
-        reason = f": {why}" if why else "."
+        reason = (why or {}).get(method.name)
+        reason = f": {reason}" if reason else "."
         raise TypeError(
             f"{function} doesn't take the horizontal movement method "
             f"{method.name!r}{reason} {how}"
         )
     return method, entry
+
+
+def horizontal_records(
+    method: HorizontalMovement | None,
+    *,
+    source_note: str = "",
+    assumptions: tuple[str, ...] = (),
+) -> tuple[tuple[MethodRecord, ...], tuple[str, ...]]:
+    """Return a trough's horizontal movement method record and assumptions.
+
+    With no method, there is no record, and one assumption says so.
+    `source_note` and `assumptions` are added to a method's own.
+    """
+    if method is None:
+        return (), (NOT_GIVEN_ASSUMPTION,)
+    record = MethodRecord(
+        f"Horizontal movement, {method.name}",
+        method.equations,
+        method.source + source_note,
+    )
+    return (record,), (*method.assumptions, *assumptions)
+
+
+def without_horizontal(movement: Movement) -> Movement:
+    """Return a movement with its horizontal movement not given, flagged.
+
+    The x and y rows of every array are NaN and `horizontal_given` is False
+    at every point; the depth rows, the verdicts and the directions are kept.
+    One ``"within"`` flag covers every point: it isn't a validity limit.
+    """
+    arrays = []
+    for array in (
+        movement.displacement,
+        movement.gradient,
+        movement.hessian,
+        movement.third_derivative,
+    ):
+        kept = array.copy()
+        kept[:, :2] = np.nan
+        arrays.append(kept)
+    count = movement.displacement.shape[0]
+    flag = Flag("within", NOT_GIVEN, NOT_GIVEN_LIMIT, tuple(range(count)))
+    return replace(
+        movement,
+        displacement=arrays[0],
+        gradient=arrays[1],
+        hessian=arrays[2],
+        third_derivative=arrays[3],
+        flags=(*movement.flags, flag),
+        horizontal_given=np.zeros(count, dtype=bool),
+    )

@@ -9,9 +9,12 @@ import numpy.typing as npt
 from garisenda._inputs import InputRecord, judgments, record
 from garisenda.sources._horizontal_movement import (
     CONSTANT_VOLUME_NAME,
+    NONE_HOW,
     TOWARD_AXIS_NAME,
     HorizontalMovement,
+    horizontal_records,
     read_horizontal_movement,
+    without_horizontal,
 )
 from garisenda.sources._movement import (
     PERPENDICULAR_TOLERANCE,
@@ -62,7 +65,7 @@ BELOW_SURFACE = (
 
 HOW = (
     "Write it as horizontal_movement=gs.sources.toward_axis() (ground moving "
-    "toward the tunnel axis, after O'Reilly & New (1982))."
+    "toward the tunnel axis, after O'Reilly & New (1982))." + NONE_HOW
 )
 
 WHY_NOT_CONSTANT_VOLUME = (
@@ -121,10 +124,14 @@ def transverse_surface_trough(
         100 %.
     trough_width_parameter : float
         k, dimensionless. A design judgment with no default. Must be positive.
-    horizontal_movement : HorizontalMovement
+    horizontal_movement : HorizontalMovement or None
         Where the horizontal movement comes from:
-        ``gs.sources.toward_axis()``. A design judgment with no default,
-        recorded by the method's name.
+        ``gs.sources.toward_axis()``, or None for none. A design judgment
+        with no default, recorded by the method's name, or ``"none"``. With
+        None the trough gives settlement only: the horizontal components
+        of every array are NaN, every point is flagged (``"within"``: it
+        isn't a validity limit), and the checks that need horizontal
+        movement aren't determined.
 
     Returns
     -------
@@ -180,10 +187,9 @@ def transverse_surface_trough(
         function="transverse_surface_trough",
         accepted=(TOWARD_AXIS_NAME,),
         how=HOW,
-        why=WHY_NOT_CONSTANT_VOLUME
-        if getattr(horizontal_movement, "name", None) == CONSTANT_VOLUME_NAME
-        else "",
+        why={CONSTANT_VOLUME_NAME: WHY_NOT_CONSTANT_VOLUME},
     )
+    horizontal_method, horizontal_assumptions = horizontal_records(horizontal)
     _, tolerance_record = record(
         "surface_tolerance",
         SURFACE_TOLERANCE,
@@ -210,13 +216,9 @@ def transverse_surface_trough(
         ),
         method=(
             MethodRecord("Transverse Gaussian surface trough", EQUATIONS, SOURCES),
-            MethodRecord(
-                f"Horizontal movement, {horizontal.name}",
-                horizontal.equations,
-                horizontal.source,
-            ),
+            *horizontal_method,
         ),
-        assumptions=(*ASSUMPTIONS, *horizontal.assumptions, *tunnel.assumptions),
+        assumptions=(*ASSUMPTIONS, *horizontal_assumptions, *tunnel.assumptions),
     )
 
 
@@ -238,8 +240,8 @@ class TransverseSurfaceTrough:
         i, in m.
     maximum_settlement : float
         S_max, in m.
-    horizontal_movement : HorizontalMovement
-        Where the horizontal movement comes from.
+    horizontal_movement : HorizontalMovement or None
+        Where the horizontal movement comes from; None if it isn't given.
     surface_tolerance : float
         Depth in m within which a point counts as at the surface.
     inputs : tuple of InputRecord
@@ -255,7 +257,7 @@ class TransverseSurfaceTrough:
     trough_width_parameter: float
     trough_width: float
     maximum_settlement: float
-    horizontal_movement: HorizontalMovement
+    horizontal_movement: HorizontalMovement | None
     surface_tolerance: float
     inputs: tuple[InputRecord, ...]
     method: tuple[MethodRecord, ...]
@@ -451,7 +453,7 @@ class TransverseSurfaceTrough:
                     tuple(np.flatnonzero(deep).tolist()),
                 ),
             )
-        return Movement(
+        movement = Movement(
             displacement,
             gradient,
             hessian,
@@ -461,3 +463,6 @@ class TransverseSurfaceTrough:
             horizontal_given=np.ones(len(o), dtype=bool),
             horizontal_directions=horizontal[None, :],
         )
+        if self.horizontal_movement is None:
+            return without_horizontal(movement)
+        return movement

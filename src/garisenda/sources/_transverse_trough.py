@@ -10,9 +10,12 @@ from garisenda._inputs import InputRecord, judgments, record, record_method
 from garisenda.sources._critical import find_critical_distances
 from garisenda.sources._horizontal_movement import (
     CONSTANT_VOLUME_NAME,
+    NONE_HOW,
     TOWARD_AXIS_NAME,
     HorizontalMovement,
+    horizontal_records,
     read_horizontal_movement,
+    without_horizontal,
 )
 from garisenda.sources._movement import Flag, MethodRecord, Movement
 from garisenda.sources._section import SectionDerivatives, section_tensors
@@ -71,7 +74,7 @@ ASSUMPTIONS = (
 
 HORIZONTAL_HOW = (
     "Write it as horizontal_movement=gs.sources.constant_volume() (constant "
-    "volume, after Taylor (1995)), for any width method."
+    "volume, after Taylor (1995)), for any width method." + NONE_HOW
 )
 
 WHY_NOT_TOWARD_AXIS = (
@@ -189,10 +192,14 @@ def transverse_trough(
         ``gs.sources.oteo_sagaseta_trough_width(ground_parameter=eta,
         depth_volume_ratio=theta)``. A design judgment with no default,
         recorded by the method's name.
-    horizontal_movement : HorizontalMovement
+    horizontal_movement : HorizontalMovement or None
         Where the horizontal movement comes from:
-        ``gs.sources.constant_volume()``, for every width method. A design
-        judgment with no default, recorded by the method's name.
+        ``gs.sources.constant_volume()``, for every width method, or None for
+        none. A design judgment with no default, recorded by the method's
+        name, or ``"none"``. With None the trough gives settlement only: the
+        horizontal components of every array are NaN, every point is flagged
+        (``"within"``: it isn't a validity limit), and the checks that need
+        horizontal movement aren't determined.
 
     Returns
     -------
@@ -258,15 +265,16 @@ def transverse_trough(
         function="transverse_trough",
         accepted=(CONSTANT_VOLUME_NAME,),
         how=HORIZONTAL_HOW,
-        why=WHY_NOT_TOWARD_AXIS
-        if getattr(horizontal_movement, "name", None) == TOWARD_AXIS_NAME
-        else "",
+        why={TOWARD_AXIS_NAME: WHY_NOT_TOWARD_AXIS},
     )
-    horizontal_source = horizontal.source
-    horizontal_assumptions = horizontal.assumptions
-    if width.constant_volume_assumptions:
-        horizontal_source += GARISENDA_CONSTANT_VOLUME.format(name=width.name)
-        horizontal_assumptions += width.constant_volume_assumptions
+    by_garisenda = horizontal is not None and bool(width.constant_volume_assumptions)
+    horizontal_method, horizontal_assumptions = horizontal_records(
+        horizontal,
+        source_note=GARISENDA_CONSTANT_VOLUME.format(name=width.name)
+        if by_garisenda
+        else "",
+        assumptions=width.constant_volume_assumptions if by_garisenda else (),
+    )
     constants = [
         record(
             name,
@@ -306,11 +314,7 @@ def transverse_trough(
                 (*EQUATIONS, *width.equations),
                 f"{SOURCES} Width ({width.name}): {width.source}",
             ),
-            MethodRecord(
-                f"Horizontal movement, {horizontal.name}",
-                horizontal.equations,
-                horizontal_source,
-            ),
+            *horizontal_method,
         ),
         assumptions=(
             *ASSUMPTIONS,
@@ -339,8 +343,8 @@ class TransverseTrough:
         (c0, c1), dimensionless, the width method resolved against the tunnel.
     volume_factor : float
         Q = V_L A / sqrt(2 pi), in m^2.
-    horizontal_movement : HorizontalMovement
-        Where the horizontal movement comes from.
+    horizontal_movement : HorizontalMovement or None
+        Where the horizontal movement comes from; None if it isn't given.
     depth_tolerance : float
         Depth in m within which a point counts as at the surface or the crown.
     inputs : tuple of InputRecord
@@ -356,7 +360,7 @@ class TransverseTrough:
     trough_width: TroughWidth
     width_coefficients: tuple[float, float]
     volume_factor: float
-    horizontal_movement: HorizontalMovement
+    horizontal_movement: HorizontalMovement | None
     depth_tolerance: float
     inputs: tuple[InputRecord, ...]
     method: tuple[MethodRecord, ...]
@@ -579,10 +583,13 @@ class TransverseTrough:
                 Flag("outside", reason, limit, every)
                 for reason, limit in width.range_flags
             )
-        return Movement(
+        movement = Movement(
             *section_tensors(derivatives, self.tunnel.normal),
             verdict,
             flags,
             horizontal_given=np.ones(len(o), dtype=bool),
             horizontal_directions=np.array([[*self.tunnel.normal, 0.0]]),
         )
+        if self.horizontal_movement is None:
+            return without_horizontal(movement)
+        return movement

@@ -226,3 +226,99 @@ def test_toward_the_axis_is_on_the_result():
     assert "Ground moves toward the tunnel axis, which sets horizontal movement." in (
         source.assumptions
     )
+
+
+# AC 2 and AC 4: None, no horizontal movement.
+
+NOT_GIVEN = (
+    "Horizontal movement not given (horizontal_movement=None): the trough gives "
+    "settlement only; profile values that depend on it are NaN, and checks that "
+    "need them are not determined."
+)
+
+
+@pytest.mark.parametrize("make", [at_depth, at_surface])
+@pytest.mark.parametrize("source", [None, "Basis of design, section 4"])
+def test_none_is_recorded_as_a_judgment(make, source):
+    value = None if source is None else gs.Sourced(None, source=source)
+    trough = make(value)
+    assert trough.horizontal_movement is None
+    entry = {entry.name: entry for entry in trough.inputs}["horizontal_movement"]
+    assert (entry.value, entry.kind, entry.given_as) == (
+        "none",
+        "design judgment",
+        "none",
+    )
+    assert entry.source == source
+    assert not any(m.name.startswith("Horizontal") for m in trough.method)
+    assert any(
+        text.startswith("Horizontal movement isn't given")
+        for text in (trough.assumptions)
+    )
+    assert not any("Constant volume" in text for text in trough.assumptions)
+    assert not any("toward the tunnel axis" in text for text in trough.assumptions)
+
+
+def test_none_drops_oteo_s_constant_volume_note():
+    trough = at_depth(None, "oteo")
+    assert not any(
+        "Horizontal movement is garisenda's" in text for text in (trough.assumptions)
+    )
+
+
+@pytest.mark.parametrize("make", [at_depth, at_surface])
+def test_the_missing_message_offers_none(make):
+    function = (
+        gs.sources.transverse_trough
+        if make is at_depth
+        else gs.sources.transverse_surface_trough
+    )
+    arguments = (
+        {"trough_width": gs.sources.mair_trough_width()}
+        if make is at_depth
+        else {"trough_width_parameter": 0.5}
+    )
+    with pytest.raises(TypeError, match=r"Or write horizontal_movement=None for none"):
+        function(TUNNEL, volume_loss=1 * u.percent, **arguments)
+
+
+def none_cases():
+    cases = [
+        (
+            f"depth-{width}",
+            lambda w=width: at_depth(None, w),
+            lambda w=width: at_depth(gs.sources.constant_volume(), w),
+        )
+        for width in WIDTHS
+    ]
+    cases.append(
+        (
+            "surface",
+            lambda: at_surface(None),
+            lambda: at_surface(gs.sources.toward_axis()),
+        )
+    )
+    return cases
+
+
+@pytest.mark.parametrize(("name", "without", "with_method"), none_cases())
+def test_none_gives_nan_horizontal_rows(name, without, with_method):
+    data = frozen()
+    x, y, depth = data["x"], data["y"], data["depth"]
+    movement = without().evaluate(x=x, y=y, depth=depth)
+    reference = with_method().evaluate(x=x, y=y, depth=depth)
+    for field in FIELDS:
+        array, expected = getattr(movement, field), getattr(reference, field)
+        assert np.isnan(array[:, :2]).all()
+        np.testing.assert_array_equal(array[:, 2], expected[:, 2])
+    assert movement.horizontal_given.dtype == bool
+    assert not movement.horizontal_given.any()
+    np.testing.assert_array_equal(
+        movement.horizontal_directions, [[*TUNNEL.normal, 0.0]]
+    )
+    np.testing.assert_array_equal(movement.verdict, reference.verdict)
+    assert movement.flags[:-1] == reference.flags
+    flag = movement.flags[-1]
+    assert flag.verdict == "within"
+    assert flag.reason == NOT_GIVEN
+    assert flag.points == tuple(range(x.size))
