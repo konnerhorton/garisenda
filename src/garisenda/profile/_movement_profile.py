@@ -124,6 +124,16 @@ def movement_profile(asset: Asset, source: Source, *, spacing: object) -> Result
         - ``critical`` (bool), the station is a critical distance;
         - ``verdict`` (str), the source's verdict at the station.
 
+        Where the source gives no horizontal movement (a trough made with
+        ``horizontal_movement=None``), a displacement column and its
+        derivatives are NaN unless its direction has no horizontal part
+        along the tunnel's normal: on a level asset square to the tunnel,
+        ``along`` and its strains are NaN and ``vertical`` and ``lateral``
+        are given; on an oblique one ``lateral`` is NaN too; on one parallel
+        to the tunnel ``along`` is given and ``lateral`` NaN; and on one that
+        changes depth, ``vertical`` is NaN as well, since its vertical
+        direction tilts toward the normal. Never zero: the source flags it.
+
         ``checks`` is empty: `garisenda.check_continuous_pipe` and
         `garisenda.check_jointed_pipe` add them. The method,
         assumptions and inputs are the source's, the asset's and this

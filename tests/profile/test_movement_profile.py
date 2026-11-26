@@ -5,7 +5,16 @@ import math
 import numpy as np
 import pandas as pd
 import pytest
-from doubles import linear_width_double
+from doubles import (
+    G_CURVATURE_AT_AXIS,
+    G_MAXIMUM_SETTLEMENT,
+    G_SLOPE_AT_I,
+    G_TROUGH_WIDTH,
+    golden_tunnel,
+    linear_width_double,
+    surface_trough,
+    trough_at_depth,
+)
 
 import garisenda as gs
 
@@ -569,3 +578,122 @@ def test_bore_error_for_a_building_names_its_foundation():
         "The building's foundation is at depth 19 m. Check its foundation depth "
         "or elevation."
     )
+
+
+# horizontal-movement spec, ACs 5 and 6: profiles without horizontal movement.
+
+ALONG_COLUMNS = ["along", "along_strain", "along_strain_gradient"]
+VERTICAL_COLUMNS = ["vertical", "vertical_slope", "vertical_curvature"]
+LATERAL_COLUMNS = ["lateral", "lateral_slope", "lateral_curvature"]
+
+
+def golden(value, expected, figures=5):
+    """Within 0.5 % plus half a unit in the last of `figures` printed figures."""
+    unit = 10 ** (math.floor(math.log10(abs(expected))) - (figures - 1))
+    assert abs(value - expected) <= 0.005 * abs(expected) + unit / 2
+
+
+def line(start, end, utility_id="G-1"):
+    """A utility from (station, offset, depth) ends, relative to case G's tunnel."""
+    t = golden_tunnel()
+
+    def point(station, offset, depth):
+        return [
+            t.reference_x + station * t.tangent[0] + offset * t.normal[0],
+            t.reference_y + station * t.tangent[1] + offset * t.normal[1],
+            depth,
+        ]
+
+    return gs.utilities.Utility(
+        utility_id=utility_id,
+        vertices=np.array([point(*start), point(*end)]),
+        diameter=0.3,
+    )
+
+
+def profile(source, utility):
+    return gs.movement_profile(utility, source, spacing=1 * u.m).values
+
+
+def assert_nan(values, columns):
+    for column in columns:
+        assert values[column].isna().all(), column
+
+
+def assert_zero(values, columns):
+    for column in columns:
+        assert (values[column].to_numpy() == 0).all(), column
+
+
+def assert_matches(values, reference, columns):
+    """Equal at the stations both profiles have (the reference may have more)."""
+    distance = reference["distance"].to_numpy()
+    for _, row in values.iterrows():
+        index = int(np.argmin(np.abs(distance - row["distance"])))
+        assert abs(distance[index] - row["distance"]) <= 1e-9
+        for column in columns:
+            assert row[column] == pytest.approx(
+                reference[column].iloc[index], rel=1e-12, abs=1e-18
+            ), column
+
+
+def test_surface_trough_without_horizontal_movement_square():
+    result = gs.movement_profile(
+        line((0, -30, 0), (0, 30, 0)), surface_trough(None), spacing=1 * u.m
+    )
+    values = result.values
+    assert_nan(values, ALONG_COLUMNS)
+    assert_zero(values, LATERAL_COLUMNS)
+    i = G_TROUGH_WIDTH
+    axis = row_at(result, 30)
+    golden(axis["vertical"], G_MAXIMUM_SETTLEMENT)
+    assert values["vertical"].max() == axis["vertical"]
+    golden(axis["vertical_curvature"], G_CURVATURE_AT_AXIS)
+    for offset in (-i, i):
+        golden(abs(row_at(result, 30 + offset)["vertical_slope"]), G_SLOPE_AT_I)
+
+
+def test_trough_at_depth_without_horizontal_movement_square():
+    utility = line((0, -30, 2), (0, 30, 2))
+    values = profile(trough_at_depth(None), utility)
+    reference = profile(trough_at_depth(gs.sources.constant_volume()), utility)
+    assert_nan(values, ALONG_COLUMNS)
+    assert_zero(values, LATERAL_COLUMNS)
+    assert_matches(values, reference, VERTICAL_COLUMNS)
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "nan", "given", "zero"),
+    [
+        # level, 45 degrees in plan
+        (
+            (-30, -30, 2),
+            (30, 30, 2),
+            ALONG_COLUMNS + LATERAL_COLUMNS,
+            VERTICAL_COLUMNS,
+            [],
+        ),
+        # level, parallel to the tunnel at offset 5 m
+        ((-30, 5, 2), (30, 5, 2), LATERAL_COLUMNS, VERTICAL_COLUMNS, ALONG_COLUMNS),
+        # perpendicular, from depth 2 m to 4 m over 60 m
+        (
+            (0, -30, 2),
+            (0, 30, 4),
+            ALONG_COLUMNS + VERTICAL_COLUMNS,
+            [],
+            LATERAL_COLUMNS,
+        ),
+    ],
+    ids=["oblique", "parallel", "changing-depth"],
+)
+def test_columns_without_horizontal_movement_follow_the_orientation(
+    start, end, nan, given, zero
+):
+    utility = line(start, end)
+    values = profile(trough_at_depth(None), utility)
+    reference = profile(trough_at_depth(gs.sources.constant_volume()), utility)
+    assert_nan(values, nan)
+    assert_zero(values, zero)
+    assert_matches(values, reference, given)
+    for column in given:
+        assert values[column].notna().all(), column

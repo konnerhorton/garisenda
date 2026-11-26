@@ -5,7 +5,14 @@ import re
 
 import numpy as np
 import pytest
-from doubles import eight_functions, linear_width_double
+from doubles import (
+    G_TROUGH_WIDTH,
+    eight_functions,
+    golden_tunnel,
+    linear_width_double,
+    trough_at_depth,
+)
+from doubles import surface_trough as golden_surface_trough
 from hypothesis import given
 from hypothesis import strategies as st
 
@@ -343,3 +350,123 @@ def test_find_zeros_ignores_negligible_values():
         functions, length=10.0, step=0.5, tolerance=1e-9, scales=np.array([1.0])
     )
     assert zeros.size == 0
+
+
+# horizontal-movement spec, AC 8 (the sources' part) and AC 7's last case:
+# critical distances without horizontal movement.
+
+
+def along_golden(start, end):
+    """(x, y, depth) ends from (station, offset, depth), case G's tunnel."""
+    t = golden_tunnel()
+
+    def point(station, offset, depth):
+        return np.array(
+            [
+                t.reference_x + station * t.tangent[0] + offset * t.normal[0],
+                t.reference_y + station * t.tangent[1] + offset * t.normal[1],
+                depth,
+            ]
+        )
+
+    return point(*start), point(*end)
+
+
+ASSETS = {
+    "square": ((0, -30, 2), (0, 30, 2)),
+    "oblique": ((-30, -30, 2), (30, 30, 2)),
+    "parallel": ((-30, 5, 2), (30, 5, 2)),
+    "changing-depth": ((0, -30, 2), (0, 30, 4)),
+}
+
+
+def twins_at_depth(horizontal_movement_south):
+    north = golden_tunnel()
+    south = north.parallel(offset=15.0, diameter=6.0, axis_depth=30.0)
+    return gs.superpose(
+        north=trough_at_depth(gs.sources.constant_volume(), north),
+        south=trough_at_depth(horizontal_movement_south, south),
+    )
+
+
+def given_functions(source, start, end):
+    """Which of the eight functions the source gives along the segment."""
+    from garisenda.sources._critical import DIRECTION, ORDER, _derivatives
+    from garisenda.sources._segment import directions
+
+    a, v, lat = directions(start, end)
+    points = start + np.array([0.3, 0.7])[:, None] * (end - start)
+    movement = source.evaluate(x=points[:, 0], y=points[:, 1], depth=points[:, 2])
+    values = _derivatives(movement, a, v, lat)[:, ORDER, DIRECTION]
+    return np.isfinite(values).all(axis=0)
+
+
+def zeros_of(source, start, end, which):
+    """The zeros of the chosen functions of a source that gives every one."""
+    length = float(np.linalg.norm(end - start))
+    feature = source.feature_length(start=start, end=end)
+    _, scales = eight_functions(
+        source,
+        np.linspace(0.0, length, math.ceil(length / (feature / 8)) + 1),
+        start,
+        end,
+    )
+    return find_zeros(
+        lambda distance: eight_functions(source, distance, start, end)[0][:, which],
+        length=length,
+        step=SAMPLING * feature,
+        tolerance=TOLERANCE,
+        scales=scales[which],
+    )
+
+
+@pytest.mark.parametrize("asset", list(ASSETS))
+@pytest.mark.parametrize(
+    ("without", "with_method"),
+    [
+        (
+            lambda: trough_at_depth(None),
+            lambda: trough_at_depth(gs.sources.constant_volume()),
+        ),
+        (
+            lambda: twins_at_depth(None),
+            lambda: twins_at_depth(gs.sources.constant_volume()),
+        ),
+    ],
+    ids=["trough", "superposition"],
+)
+def test_critical_distances_use_only_given_functions(asset, without, with_method):
+    start, end = along_golden(*ASSETS[asset])
+    source = without()
+    found = source.critical_distances(start=start, end=end)
+    assert np.isfinite(found).all()
+    which = np.flatnonzero(given_functions(source, start, end))
+    expected = zeros_of(with_method(), start, end, which)
+    assert found.shape == expected.shape
+    np.testing.assert_allclose(found, expected, rtol=0, atol=1e-9)
+
+
+def test_surface_trough_without_horizontal_movement_keeps_its_critical_distances():
+    start, end = along_golden((0, -30, 0), (0, 30, 0))
+    found = golden_surface_trough(None).critical_distances(start=start, end=end)
+    i = G_TROUGH_WIDTH
+    expected = 30 + np.array([-math.sqrt(3) * i, -i, 0.0, i, math.sqrt(3) * i])
+    np.testing.assert_allclose(found, expected, rtol=0, atol=1e-12)
+
+
+def test_two_crossing_tunnels_without_horizontal_movement():
+    first = golden_tunnel()
+    second = gs.sources.IdealizedTunnel(
+        reference_point=(0, 0), azimuth=60 * u.degree, diameter=6.0, axis_depth=35.0
+    )
+    source = gs.superpose(
+        first=trough_at_depth(None, first), second=trough_at_depth(None, second)
+    )
+    start, end = along_golden((10, -30, 2), (10, 30, 2))
+    utility = gs.utilities.Utility(
+        utility_id="X", vertices=np.array([start, end]), diameter=0.3
+    )
+    values = gs.movement_profile(utility, source, spacing=1 * u.m).values
+    for column in ("lateral", "lateral_slope", "lateral_curvature", "along"):
+        assert values[column].isna().all(), column
+    assert values["vertical"].notna().all()

@@ -63,7 +63,9 @@ def find_critical_distances(
       displacement over the samples divided by f^n for order n, whichever is
       larger. That leaves out rounding noise (lateral on a perpendicular
       segment, or every derivative on a segment parallel to a tunnel) and the
-      far tails of a trough;
+      far tails of a trough. Only given values count: a function that isn't
+      given (NaN where the source gives no horizontal movement) brackets
+      nothing and sets no scale;
     - refining: bisection of every bracket at once, until each is shorter than
       `tolerance`.
 
@@ -116,15 +118,12 @@ def find_critical_distances(
         except ValueError as error:
             raise type(error)(_with_distances(str(error), distance)) from error
 
-    movement = evaluate(samples)
-    derivatives = _derivatives(movement, a, v, lat)
-    displacement = float(np.max(np.linalg.norm(movement.displacement, axis=1)))
+    components = resolved(evaluate(samples), np.stack([a, v, lat]), a)
+    derivatives = components[:, 1:, :]
+    displacement = largest_displacement(components[:, 0, :])
     scales = np.array(
         [
-            max(
-                float(np.max(np.abs(derivatives[:, n]))),
-                displacement / feature ** (n + 1),
-            )
+            max(largest(derivatives[:, n]), displacement / feature ** (n + 1))
             for n in range(3)
         ]
     )
@@ -156,7 +155,8 @@ def find_zeros(
     The segment [0, L] is sampled at h = L / ceil(L / step), ends included.
     Function f brackets a zero between consecutive samples whose signs differ
     (an exact zero counts as a sign of its own), unless both values are below
-    1e-10 of ``scales[f]``. Every bracket is refined by bisection at once until
+    1e-10 of ``scales[f]`` or either is NaN (not given), so a function NaN at
+    every sample has no zeros. Every bracket is refined by bisection at once until
     it is shorter than `tolerance`, and the zeros of all the functions are
     returned together, sorted, clipped to [0, L] and with those closer than
     `tolerance` merged.
@@ -187,8 +187,12 @@ def find_zeros(
     band = NEGLIGIBLE * np.asarray(scales, dtype=np.float64)
 
     sign = np.sign(values)
-    changes = (sign[:-1] != sign[1:]) & ~(
-        (np.abs(values[:-1]) < band) & (np.abs(values[1:]) < band)
+    given = np.isfinite(values)
+    changes = (
+        given[:-1]
+        & given[1:]
+        & (sign[:-1] != sign[1:])
+        & ~((np.abs(values[:-1]) < band) & (np.abs(values[1:]) < band))
     )
     left, function = np.nonzero(changes)
     low, high = samples[left], samples[left + 1]
@@ -219,6 +223,23 @@ def find_zeros(
             merged.append(distance)
     result: FloatArray = np.array(merged, dtype=np.float64)
     return result
+
+
+def largest(values: npt.ArrayLike) -> float:
+    """Return the largest finite |value|, or 0 if none is finite, without a warning."""
+    array = np.abs(np.asarray(values, dtype=np.float64))
+    finite = array[np.isfinite(array)]
+    return float(np.max(finite)) if finite.size else 0.0
+
+
+def largest_displacement(components: FloatArray) -> float:
+    """Return the largest displacement from (N, 3) orthogonal components, in m.
+
+    Components that aren't given (NaN) are left out of each point's length:
+    it is a scale for what counts as negligible, not a value.
+    """
+    finite = np.where(np.isfinite(components), components, 0.0)
+    return largest(np.sqrt(np.sum(finite**2, axis=1)))
 
 
 def _derivatives(
