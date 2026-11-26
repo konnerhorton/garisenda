@@ -130,10 +130,16 @@ def superpose(*arguments: object, **sources: object) -> "Superposition":
     >>> south = north.parallel(offset=15, diameter=6, axis_depth=20)
     >>> twins = gs.superpose(
     ...     north=gs.sources.transverse_surface_trough(
-    ...         north, volume_loss=1 * u.percent, trough_width_parameter=0.5
+    ...         north,
+    ...         volume_loss=1 * u.percent,
+    ...         trough_width_parameter=0.5,
+    ...         horizontal_movement=gs.sources.toward_axis(),
     ...     ),
     ...     south=gs.sources.transverse_surface_trough(
-    ...         south, volume_loss=1.5 * u.percent, trough_width_parameter=0.5
+    ...         south,
+    ...         volume_loss=1.5 * u.percent,
+    ...         trough_width_parameter=0.5,
+    ...         horizontal_movement=gs.sources.toward_axis(),
     ...     ),
     ... )
     >>> [entry.name for entry in twins.inputs if entry.name.endswith("volume_loss")]

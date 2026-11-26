@@ -7,6 +7,12 @@ import numpy as np
 import numpy.typing as npt
 
 from garisenda._inputs import InputRecord, judgments, record
+from garisenda.sources._horizontal_movement import (
+    CONSTANT_VOLUME_NAME,
+    TOWARD_AXIS_NAME,
+    HorizontalMovement,
+    read_horizontal_movement,
+)
 from garisenda.sources._movement import Flag, MethodRecord, Movement
 from garisenda.sources._segment import (
     check_outside_bore,
@@ -22,9 +28,8 @@ SURFACE_TOLERANCE = 1e-3
 """Depth in m within which a point counts as at the ground surface."""
 
 SOURCES = (
-    "🔬 Peck (1969), the Gaussian form; O'Reilly & New (1982), the trough width, "
-    "the volume relation and horizontal movement toward the axis. Not verified "
-    "against the sources yet."
+    "🔬 Peck (1969), the Gaussian form; O'Reilly & New (1982), the trough width "
+    "and the volume relation. Not verified against the sources yet."
 )
 
 EQUATIONS = (
@@ -32,14 +37,12 @@ EQUATIONS = (
     "A = pi D^2 / 4",
     "S_max = V_L A / (sqrt(2 pi) i)",
     "S(o) = S_max exp(-o^2 / (2 i^2))",
-    "u_n(o) = -(o / z0) S(o)",
 )
 
 ASSUMPTIONS = (
     "Steady state: the face has long passed.",
     "Transverse trough only: the longitudinal trough is not considered.",
     "The settlement trough is Gaussian.",
-    "Ground moves toward the tunnel axis, which sets horizontal movement.",
     "The surface trough is applied at each point's plan position, whatever its "
     "depth; points below the surface are flagged.",
     "No validity range is checked for k, volume loss or cover: the sources "
@@ -52,6 +55,17 @@ BELOW_SURFACE = (
     "trough at depth, use gs.sources.transverse_trough."
 )
 
+HOW = (
+    "Write it as horizontal_movement=gs.sources.toward_axis() (ground moving "
+    "toward the tunnel axis, after O'Reilly & New (1982))."
+)
+
+WHY_NOT_CONSTANT_VOLUME = (
+    "constant volume needs the trough's change with depth, which the surface "
+    "trough doesn't have. Use horizontal_movement=gs.sources.toward_axis(), or "
+    "gs.sources.transverse_trough for constant volume at depth."
+)
+
 FloatArray = npt.NDArray[np.float64]
 
 
@@ -61,9 +75,15 @@ FloatArray = npt.NDArray[np.float64]
     "volume_loss=0.5 * gs.units.percent.",
     trough_width_parameter="k sets the trough width i = k z0 and depends on the "
     "ground. Pass it as a number, e.g. trough_width_parameter=0.5.",
+    horizontal_movement="the settlement trough alone doesn't give the "
+    f"horizontal movement: it takes an assumption about how the ground moves. {HOW}",
 )
 def transverse_surface_trough(
-    tunnel: IdealizedTunnel, *, volume_loss: object, trough_width_parameter: object
+    tunnel: IdealizedTunnel,
+    *,
+    volume_loss: object,
+    trough_width_parameter: object,
+    horizontal_movement: object,
 ) -> "TransverseSurfaceTrough":
     """Return the steady-state transverse Gaussian trough at the ground surface.
 
@@ -81,8 +101,9 @@ def transverse_surface_trough(
     - maximum settlement: S_max = V_L A / (sqrt(2 pi) i), from the trough
       volume sqrt(2 pi) i S_max = V_L A
     - settlement: S(o) = S_max exp(-o^2 / (2 i^2))
-    - horizontal movement toward the axis: h(o) = (o / z0) S(o), so the
-      displacement along the right-hand normal n is u_n = -(o / z0) S
+    - with `gs.sources.toward_axis()`, horizontal movement toward the axis:
+      h(o) = (o / z0) S(o), so the displacement along the right-hand normal n
+      is u_n = -(o / z0) S
 
     Parameters
     ----------
@@ -95,6 +116,10 @@ def transverse_surface_trough(
         100 %.
     trough_width_parameter : float
         k, dimensionless. A design judgment with no default. Must be positive.
+    horizontal_movement : HorizontalMovement
+        Where the horizontal movement comes from:
+        ``gs.sources.toward_axis()``. A design judgment with no default,
+        recorded by the method's name.
 
     Returns
     -------
@@ -104,7 +129,10 @@ def transverse_surface_trough(
     Raises
     ------
     TypeError
-        If a judgment is missing, or `volume_loss` is a plain number.
+        If a judgment is missing, `volume_loss` is a plain number, or
+        `horizontal_movement` isn't a method this trough takes
+        (``gs.sources.constant_volume()`` needs the trough's change with
+        depth, which it doesn't have).
     ValueError
         If a value is outside its physical range.
 
@@ -116,8 +144,8 @@ def transverse_surface_trough(
     verified yet; the assumptions say so.
 
     Source: 🔬 Peck (1969) for the Gaussian form; O'Reilly & New (1982) for the
-    trough width, the volume relation and horizontal movement. Not verified
-    against the sources yet.
+    trough width, the volume relation and horizontal movement (the method's).
+    Not verified against the sources yet.
     """
     ratio, volume_record = record(
         "volume_loss",
@@ -142,6 +170,15 @@ def transverse_surface_trough(
     k = float(k)
     if not (math.isfinite(k) and k > 0):
         raise ValueError(f"trough_width_parameter must be positive, not {k}.")
+    horizontal, horizontal_record = read_horizontal_movement(
+        horizontal_movement,
+        function="transverse_surface_trough",
+        accepted=(TOWARD_AXIS_NAME,),
+        how=HOW,
+        why=WHY_NOT_CONSTANT_VOLUME
+        if getattr(horizontal_movement, "name", None) == CONSTANT_VOLUME_NAME
+        else "",
+    )
     _, tolerance_record = record(
         "surface_tolerance",
         SURFACE_TOLERANCE,
@@ -157,12 +194,24 @@ def transverse_surface_trough(
         trough_width_parameter=k,
         trough_width=width,
         maximum_settlement=ratio * area / (math.sqrt(2 * math.pi) * width),
+        horizontal_movement=horizontal,
         surface_tolerance=SURFACE_TOLERANCE,
-        inputs=(*tunnel.inputs, volume_record, k_record, tolerance_record),
+        inputs=(
+            *tunnel.inputs,
+            volume_record,
+            k_record,
+            horizontal_record,
+            tolerance_record,
+        ),
         method=(
             MethodRecord("Transverse Gaussian surface trough", EQUATIONS, SOURCES),
+            MethodRecord(
+                f"Horizontal movement, {horizontal.name}",
+                horizontal.equations,
+                horizontal.source,
+            ),
         ),
-        assumptions=(*ASSUMPTIONS, *tunnel.assumptions),
+        assumptions=(*ASSUMPTIONS, *horizontal.assumptions, *tunnel.assumptions),
     )
 
 
@@ -184,6 +233,8 @@ class TransverseSurfaceTrough:
         i, in m.
     maximum_settlement : float
         S_max, in m.
+    horizontal_movement : HorizontalMovement
+        Where the horizontal movement comes from.
     surface_tolerance : float
         Depth in m within which a point counts as at the surface.
     inputs : tuple of InputRecord
@@ -199,6 +250,7 @@ class TransverseSurfaceTrough:
     trough_width_parameter: float
     trough_width: float
     maximum_settlement: float
+    horizontal_movement: HorizontalMovement
     surface_tolerance: float
     inputs: tuple[InputRecord, ...]
     method: tuple[MethodRecord, ...]

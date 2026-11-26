@@ -15,6 +15,7 @@ def trough(volume_loss=1.5 * u.percent):
         tunnel,
         volume_loss=volume_loss,
         trough_width=gs.sources.mair_trough_width(),
+        horizontal_movement=gs.sources.constant_volume(),
     )
 
 
@@ -123,6 +124,7 @@ twins = gs.superpose(
         south,
         volume_loss=1.5 * u.percent,
         trough_width=gs.sources.mair_trough_width(),
+        horizontal_movement=gs.sources.constant_volume(),
     ),
 )
 long_wall = gs.buildings.perpendicular_building(

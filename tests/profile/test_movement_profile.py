@@ -70,7 +70,10 @@ def tunnel():
 
 def trough(tunnel_=None):
     return gs.sources.transverse_surface_trough(
-        tunnel_ or tunnel(), volume_loss=1 * u.percent, trough_width_parameter=0.5
+        tunnel_ or tunnel(),
+        volume_loss=1 * u.percent,
+        trough_width_parameter=0.5,
+        horizontal_movement=gs.sources.toward_axis(),
     )
 
 
@@ -316,6 +319,7 @@ def test_result_parts():
     names = [record.name for record in result.method]
     assert names == [
         "Transverse Gaussian surface trough",
+        "Horizontal movement, toward the axis (O'Reilly & New 1982)",
         "Movement profile along a straight line",
     ]
     assert any("greenfield" in text for text in result.assumptions)
@@ -460,7 +464,10 @@ AT_DEPTH = {
 def test_trough_at_depth_through_the_profile(method):
     width, rows = AT_DEPTH[method]
     source = gs.sources.transverse_trough(
-        tunnel(), volume_loss=1 * u.percent, trough_width=width()
+        tunnel(),
+        volume_loss=1 * u.percent,
+        trough_width=width(),
+        horizontal_movement=gs.sources.constant_volume(),
     )
     utility = built(source, start_offset=-30, end_offset=30, depth=10)
     result = gs.movement_profile(utility, source, spacing=2.5)
@@ -506,6 +513,7 @@ def building_and_utility(depth=2.0):
         tunnel(),
         volume_loss=1 * u.percent,
         trough_width=linear_width_double(0.5),
+        horizontal_movement=gs.sources.constant_volume(),
     )
     wall = gs.buildings.perpendicular_building(
         source.tunnel,

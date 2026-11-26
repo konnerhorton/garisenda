@@ -14,7 +14,10 @@ def tunnel():
 
 def trough():
     return gs.sources.transverse_surface_trough(
-        tunnel(), volume_loss=1 * u.percent, trough_width_parameter=0.5
+        tunnel(),
+        volume_loss=1 * u.percent,
+        trough_width_parameter=0.5,
+        horizontal_movement=gs.sources.toward_axis(),
     )
 
 
@@ -67,6 +70,7 @@ def pipe_check(**limits):
         tunnel_,
         volume_loss=1 * u.percent,
         trough_width=linear_width_double(0.5),
+        horizontal_movement=gs.sources.constant_volume(),
     )
     utility = gs.utilities.perpendicular_utility(
         tunnel_,
@@ -111,6 +115,7 @@ def jointed_check(**limits):
         tunnel_,
         volume_loss=1 * u.percent,
         trough_width=linear_width_double(0.5),
+        horizontal_movement=gs.sources.constant_volume(),
     )
     utility = gs.utilities.perpendicular_utility(
         tunnel_,
@@ -165,6 +170,7 @@ def building_check_with(**changes):
         tunnel_,
         volume_loss=changes.pop("volume_loss", 1.5 * u.percent),
         trough_width=linear_width_double(0.5),
+        horizontal_movement=gs.sources.constant_volume(),
     )
     wall = {
         "building_id": "W-1",
@@ -217,7 +223,10 @@ def twin_building_check():
     source = gs.superpose(
         **{
             name: gs.sources.transverse_surface_trough(
-                reference, volume_loss=1 * u.percent, trough_width_parameter=0.5
+                reference,
+                volume_loss=1 * u.percent,
+                trough_width_parameter=0.5,
+                horizontal_movement=gs.sources.toward_axis(),
             )
             for name, reference in (("north", north), ("south", south))
         }

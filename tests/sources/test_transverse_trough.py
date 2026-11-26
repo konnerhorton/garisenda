@@ -29,6 +29,7 @@ def mair(tunnel_=None):
         tunnel_ or tunnel(),
         volume_loss=1 * u.percent,
         trough_width=gs.sources.mair_trough_width(),
+        horizontal_movement=gs.sources.constant_volume(),
     )
 
 
@@ -37,6 +38,7 @@ def linear(tunnel_=None, k=0.5):
         tunnel_ or tunnel(),
         volume_loss=1 * u.percent,
         trough_width=linear_width_double(k),
+        horizontal_movement=gs.sources.constant_volume(),
     )
 
 
@@ -175,7 +177,10 @@ def test_derivatives_against_a_central_difference_in_depth():
 
 def surface(k=0.5, tunnel_=None):
     return gs.sources.transverse_surface_trough(
-        tunnel_ or tunnel(), volume_loss=1 * u.percent, trough_width_parameter=k
+        tunnel_ or tunnel(),
+        volume_loss=1 * u.percent,
+        trough_width_parameter=k,
+        horizontal_movement=gs.sources.toward_axis(),
     )
 
 
@@ -259,7 +264,11 @@ def test_a_point_just_above_the_surface_is_within():
 
 def test_trough_width_missing_raises_the_judgment_error():
     with pytest.raises(TypeError, match="trough_width is a required design judgment"):
-        gs.sources.transverse_trough(tunnel(), volume_loss=1 * u.percent)
+        gs.sources.transverse_trough(
+            tunnel(),
+            volume_loss=1 * u.percent,
+            horizontal_movement=gs.sources.constant_volume(),
+        )
 
 
 @pytest.mark.parametrize("value", [0.5, "mair", 0.5 * u.dimensionless])
@@ -269,20 +278,27 @@ def test_trough_width_not_a_method_raises_naming_them(value):
         match=r"mair_trough_width\(\).*oteo_trough_width\(.*oteo_sagaseta_trough_width\(",
     ):
         gs.sources.transverse_trough(
-            tunnel(), volume_loss=1 * u.percent, trough_width=value
+            tunnel(),
+            volume_loss=1 * u.percent,
+            trough_width=value,
+            horizontal_movement=gs.sources.constant_volume(),
         )
 
 
 def test_volume_loss_is_checked_as_m1():
     with pytest.raises(TypeError, match="volume_loss needs a pint quantity"):
         gs.sources.transverse_trough(
-            tunnel(), volume_loss=0.01, trough_width=gs.sources.mair_trough_width()
+            tunnel(),
+            volume_loss=0.01,
+            trough_width=gs.sources.mair_trough_width(),
+            horizontal_movement=gs.sources.constant_volume(),
         )
     with pytest.raises(ValueError, match="volume_loss must be more than 0"):
         gs.sources.transverse_trough(
             tunnel(),
             volume_loss=0 * u.percent,
             trough_width=gs.sources.mair_trough_width(),
+            horizontal_movement=gs.sources.constant_volume(),
         )
 
 
@@ -297,7 +313,13 @@ CONSTANTS = [
 def test_mair_records():
     source = mair()
     names = [entry.name for entry in source.inputs]
-    assert names == [*TUNNEL_RECORDS, "volume_loss", "trough_width", *CONSTANTS]
+    assert names == [
+        *TUNNEL_RECORDS,
+        "volume_loss",
+        "trough_width",
+        "horizontal_movement",
+        *CONSTANTS,
+    ]
     records = {entry.name: entry for entry in source.inputs}
     assert records["trough_width"].value == "Mair et al. (1993), clay"
     assert records["trough_width"].kind == "design judgment"
@@ -307,12 +329,15 @@ def test_mair_records():
     assert records["critical_distance_tolerance"].value == 1e-9 * u.m
     for name in CONSTANTS:
         assert records[name].kind == "constant or setting"
-    (method,) = source.method
+    method, horizontal = source.method
     assert method.name == "Transverse Gaussian trough at depth"
     assert "i(z) = c0 z0 + c1 (z0 - z)" in method.equations
-    assert "u_n(o, z) = -c1 r S" in method.equations
     assert "Bracegirdle et al. (1996), Eq. 1, p. 660" in method.source
     assert "Mair & Taylor (1997)" in method.source
+    assert horizontal.name == "Horizontal movement, constant volume (Taylor 1995)"
+    assert "u_n(o, z) = -c1 r S" in horizontal.equations
+    assert "Taylor (1995)" in horizontal.source
+    assert "by garisenda" not in horizontal.source
     assert any("clays" in text for text in source.assumptions)
     assert any("Constant volume" in text for text in source.assumptions)
 
@@ -322,6 +347,7 @@ def test_trough_width_keeps_its_source():
         tunnel(),
         volume_loss=1 * u.percent,
         trough_width=gs.Sourced(gs.sources.mair_trough_width(), source="GI report"),
+        horizontal_movement=gs.sources.constant_volume(),
     )
     records = {entry.name: entry for entry in source.inputs}
     assert records["trough_width"].source == "GI report"

@@ -12,7 +12,10 @@ tunnel = gs.sources.IdealizedTunnel(
 
 def crossing(volume_loss, utility_depth):
     trough = gs.sources.transverse_surface_trough(
-        tunnel, volume_loss=volume_loss, trough_width_parameter=0.5
+        tunnel,
+        volume_loss=volume_loss,
+        trough_width_parameter=0.5,
+        horizontal_movement=gs.sources.toward_axis(),
     )
     sewer = gs.utilities.perpendicular_utility(
         tunnel,

@@ -421,3 +421,13 @@ No change in behavior: every source still gives horizontal movement.
   methods covered.
 - `SPEC.md`: only what the build changed or settled. `STATUS.md`: the unit under Done, Next is M5. `CLAUDE.md`: a
   convention if one emerged.
+
+### Notes from the build
+- Step 1: `_utilization` became `check_utilization`, not `utilization`: its callers name their result `utilization`.
+  The building keeps its own `_unlimited_assumption` (a different signature from the pipes').
+- Step 2: the new names' API entries went into `docs/site/reference/sources.md` in step 2, not 11, since
+  `tests/docs/test_site.py` requires an entry for every public name. AC 3's "frozen copy of today's field" is
+  `tests/sources/data/fields_before_horizontal_movement.npz`, saved from commit 7dd6e88 at 60 points around an oblique
+  tunnel (surface, above the crown, below it). Oteo's horizontal-movement assumption and "the source gives none" moved
+  from the width's source and assumptions to a new `TroughWidth.constant_volume_assumptions`, added (with "applied by
+  garisenda" on the horizontal `MethodRecord`) only when the trough uses `constant_volume()`.

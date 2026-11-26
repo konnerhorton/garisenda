@@ -29,6 +29,7 @@ def trough(**tunnel_changes):
         gs.sources.IdealizedTunnel(**arguments),
         volume_loss=1 * u.percent,
         trough_width_parameter=0.5,
+        horizontal_movement=gs.sources.toward_axis(),
     )
 
 
@@ -64,6 +65,7 @@ def level_segments(draw):
         tunnel,
         volume_loss=draw(st.floats(0.1, 5.0)) * u.percent,
         trough_width_parameter=draw(st.floats(0.2, 1.0)),
+        horizontal_movement=gs.sources.toward_axis(),
     )
     i = source.trough_width
     station = draw(st.floats(-1e3, 1e3))
@@ -162,7 +164,10 @@ def tunnel_at(**changes):
 
 def surface_trough(tunnel, volume_loss=1.0, k=0.5):
     return gs.sources.transverse_surface_trough(
-        tunnel, volume_loss=volume_loss * u.percent, trough_width_parameter=k
+        tunnel,
+        volume_loss=volume_loss * u.percent,
+        trough_width_parameter=k,
+        horizontal_movement=gs.sources.toward_axis(),
     )
 
 
@@ -230,7 +235,10 @@ def test_case_b_profile_marks_the_peaks_critical():
 
 def subsurface(width):
     return gs.sources.transverse_trough(
-        tunnel_at(), volume_loss=1 * u.percent, trough_width=width
+        tunnel_at(),
+        volume_loss=1 * u.percent,
+        trough_width=width,
+        horizontal_movement=gs.sources.constant_volume(),
     )
 
 

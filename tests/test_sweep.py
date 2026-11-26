@@ -67,6 +67,7 @@ def crossing(volume_loss=1 * u.percent, trough_width_parameter=0.5, utility_dept
         tunnel,
         volume_loss=volume_loss,
         trough_width_parameter=trough_width_parameter,
+        horizontal_movement=gs.sources.toward_axis(),
     )
     utility = gs.utilities.perpendicular_utility(
         tunnel,
@@ -286,10 +287,16 @@ def twins(south_volume_loss=1 * u.percent, north_volume_loss=1 * u.percent):
     south = north.parallel(offset=15.0, diameter=6.0, axis_depth=20.0)
     source = gs.superpose(
         north=gs.sources.transverse_surface_trough(
-            north, volume_loss=north_volume_loss, trough_width_parameter=0.5
+            north,
+            volume_loss=north_volume_loss,
+            trough_width_parameter=0.5,
+            horizontal_movement=gs.sources.toward_axis(),
         ),
         south=gs.sources.transverse_surface_trough(
-            south, volume_loss=south_volume_loss, trough_width_parameter=0.5
+            south,
+            volume_loss=south_volume_loss,
+            trough_width_parameter=0.5,
+            horizontal_movement=gs.sources.toward_axis(),
         ),
     )
     utility = gs.utilities.perpendicular_utility(
@@ -409,7 +416,10 @@ def at_depth(trough_width):
         reference_point=(0, 0), azimuth=0 * u.degree, diameter=6.0, axis_depth=20.0
     )
     trough = gs.sources.transverse_trough(
-        tunnel, volume_loss=1 * u.percent, trough_width=trough_width
+        tunnel,
+        volume_loss=1 * u.percent,
+        trough_width=trough_width,
+        horizontal_movement=gs.sources.constant_volume(),
     )
     utility = gs.utilities.perpendicular_utility(
         tunnel,
@@ -480,7 +490,10 @@ def test_a_sweep_that_switches_method_raises():
             else linear_width_double(0.5)
         )
         trough = gs.sources.transverse_trough(
-            tunnel, volume_loss=volume_loss, trough_width=width
+            tunnel,
+            volume_loss=volume_loss,
+            trough_width=width,
+            horizontal_movement=gs.sources.constant_volume(),
         )
         return gs.movement_profile(
             gs.utilities.perpendicular_utility(
@@ -517,6 +530,7 @@ def pipe_check(volume_loss=1 * u.percent, depth=2.0, radius_limit=1000 * u.m):
         tunnel,
         volume_loss=volume_loss,
         trough_width=linear_width_double(0.5),
+        horizontal_movement=gs.sources.constant_volume(),
     )
     utility = gs.utilities.perpendicular_utility(
         tunnel,
@@ -612,6 +626,7 @@ def jointed_pipe_check(volume_loss=1 * u.percent):
         tunnel,
         volume_loss=volume_loss,
         trough_width=linear_width_double(0.5),
+        horizontal_movement=gs.sources.constant_volume(),
     )
     utility = gs.utilities.perpendicular_utility(
         tunnel,
@@ -674,6 +689,7 @@ def building_check(volume_loss=1 * u.percent):
         reference,
         volume_loss=volume_loss,
         trough_width=linear_width_double(0.5),
+        horizontal_movement=gs.sources.constant_volume(),
     )
     building = gs.buildings.perpendicular_building(
         reference,

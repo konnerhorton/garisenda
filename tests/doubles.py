@@ -35,6 +35,7 @@ def linear_width_double(k):
         depth_volume_ratio=1.0,
         range_flags=(),
         crown_limit_by_garisenda=True,
+        constant_volume_assumptions=(),
         inputs=(k_record,),
         equations=("i(z) = k (z0 - z)",),
         source="A test double.",

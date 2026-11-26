@@ -57,6 +57,12 @@ class TroughWidth:
     crown_limit_by_garisenda : bool
         Whether the crown limit is applied to this method by garisenda rather
         than stated by its source; it changes the wording of the trough's flag.
+    constant_volume_assumptions : tuple of str
+        What horizontal movement from constant volume assumes with this
+        width, added to the trough's assumptions when its horizontal movement
+        is `gs.sources.constant_volume()`. Empty where the width's source
+        gives that movement; otherwise they say it is garisenda's derivation,
+        and the trough's method record says so too.
     inputs : tuple of InputRecord
         The method's own inputs.
     equations : tuple of str
@@ -72,6 +78,7 @@ class TroughWidth:
     depth_volume_ratio: float
     range_flags: tuple[tuple[str, str], ...]
     crown_limit_by_garisenda: bool
+    constant_volume_assumptions: tuple[str, ...]
     inputs: tuple[InputRecord, ...]
     equations: tuple[str, ...]
     source: str
@@ -165,6 +172,7 @@ def mair_trough_width() -> TroughWidth:
         depth_volume_ratio=1.0,
         range_flags=(),
         crown_limit_by_garisenda=False,
+        constant_volume_assumptions=(),
         inputs=(),
         equations=MAIR_EQUATIONS,
         source=MAIR_SOURCE,
@@ -185,9 +193,8 @@ OTEO_SOURCE = (
     "y parámetros geotécnicos de diseño en la ampliación del metro de Madrid, "
     "Revista de Obras Públicas 3429: the trough at depth, Fig. 13, p. 61; "
     "i0 = alpha z0, p. 59. Reprinted by Díez Rubio & Oteo Mazo (2014), "
-    "Revista de Obras Públicas 3557, Fig. 10, p. 62. Horizontal movement: "
-    "garisenda's, from constant volume (Taylor 1995, p. 125); the source gives "
-    "none. Crown limit: Bracegirdle et al. (1996), p. 660, applied by garisenda."
+    "Revista de Obras Públicas 3557, Fig. 10, p. 62. Crown limit: Bracegirdle "
+    "et al. (1996), p. 660, applied by garisenda."
 )
 OTEO_SAGASETA_SOURCE = (
     "Oteo Mazo, Rodríguez Ortiz & Mendaña Saavedra (2003), Sobre los sistemas "
@@ -195,9 +202,8 @@ OTEO_SAGASETA_SOURCE = (
     "Revista de Obras Públicas 3429: the trough at depth, Fig. 13, p. 61. "
     "Surface width after Sagaseta & Oteo (1974), as restated by Oteo et al. "
     "(2003), p. 59 and Díez Rubio & Oteo Mazo (2014), Revista de Obras "
-    "Públicas 3557, p. 61. Horizontal movement: garisenda's, from constant "
-    "volume (Taylor 1995, p. 125); the source gives none. Crown limit: "
-    "Bracegirdle et al. (1996), p. 660, applied by garisenda."
+    "Públicas 3557, p. 61. Crown limit: Bracegirdle et al. (1996), p. 660, "
+    "applied by garisenda."
 )
 
 OTEO_DEPTH_EQUATIONS = (
@@ -223,6 +229,8 @@ OTEO_ASSUMPTIONS = (
     "sqrt(2 pi) where Oteo et al. (2003) print its rounded value 2.5, in "
     "V_s = 2.5 i delta_max, so the surface trough is the same Gaussian as "
     "every method's.",
+)
+OTEO_CONSTANT_VOLUME_ASSUMPTIONS = (
     "Horizontal movement is garisenda's: constant volume (Taylor 1995) applied "
     "to Oteo et al. (2003)'s settlement at depth, which gives none. Its vectors "
     "point at the invert, D/2 below the axis; in sands, movement toward a point "
@@ -387,6 +395,7 @@ def oteo_trough_width(
         depth_volume_ratio=theta,
         range_flags=_theta_flags(theta),
         crown_limit_by_garisenda=True,
+        constant_volume_assumptions=OTEO_CONSTANT_VOLUME_ASSUMPTIONS,
         inputs=(k_record, theta_record),
         equations=OTEO_EQUATIONS,
         source=OTEO_SOURCE,
@@ -477,6 +486,7 @@ def oteo_sagaseta_trough_width(
             *_theta_flags(theta),
         ),
         crown_limit_by_garisenda=True,
+        constant_volume_assumptions=OTEO_CONSTANT_VOLUME_ASSUMPTIONS,
         inputs=(eta_record, theta_record),
         equations=OTEO_SAGASETA_EQUATIONS,
         source=OTEO_SAGASETA_SOURCE,

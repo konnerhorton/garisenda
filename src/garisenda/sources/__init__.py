@@ -1,5 +1,10 @@
 """Sources of ground movement: each produces a movement field."""
 
+from garisenda.sources._horizontal_movement import (
+    HorizontalMovement,
+    constant_volume,
+    toward_axis,
+)
 from garisenda.sources._loganathan_poulos import (
     LoganathanPoulos,
     loganathan_poulos,
@@ -24,6 +29,7 @@ from garisenda.sources._tunnel import IdealizedTunnel
 
 __all__ = [
     "Flag",
+    "HorizontalMovement",
     "IdealizedTunnel",
     "LoganathanPoulos",
     "MethodRecord",
@@ -34,10 +40,12 @@ __all__ = [
     "TransverseTrough",
     "TroughWidth",
     "Verdict",
+    "constant_volume",
     "loganathan_poulos",
     "mair_trough_width",
     "oteo_sagaseta_trough_width",
     "oteo_trough_width",
+    "toward_axis",
     "transverse_surface_trough",
     "transverse_trough",
 ]

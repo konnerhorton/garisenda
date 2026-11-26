@@ -132,6 +132,7 @@ def twin_profile(reference_offset):
                 tunnel,
                 volume_loss=1 * gs.units.percent,
                 trough_width_parameter=0.5,
+                horizontal_movement=gs.sources.toward_axis(),
             )
             for name, tunnel in (("north", north), ("south", south))
         }

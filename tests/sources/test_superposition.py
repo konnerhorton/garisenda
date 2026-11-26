@@ -26,7 +26,10 @@ def north_tunnel(**changes):
 
 def trough(tunnel, volume_loss=1.0, k=0.5):
     return gs.sources.transverse_surface_trough(
-        tunnel, volume_loss=volume_loss * u.percent, trough_width_parameter=k
+        tunnel,
+        volume_loss=volume_loss * u.percent,
+        trough_width_parameter=k,
+        horizontal_movement=gs.sources.toward_axis(),
     )
 
 
@@ -170,7 +173,11 @@ def test_case_c_records():
         assert tolerance.kind == "constant or setting"
         assert "volume_loss" not in records
     names = [entry.name for entry in source.method]
-    assert names == ["Transverse Gaussian surface trough", "Superposition"]
+    assert names == [
+        "Transverse Gaussian surface trough",
+        "Horizontal movement, toward the axis (O'Reilly & New 1982)",
+        "Superposition",
+    ]
     assert source.method[-1] == METHOD
     assert len(source.assumptions) == len(set(source.assumptions))
     assert source.assumptions[-1] == ASSUMPTION
@@ -362,11 +369,13 @@ def mixed():
             north,
             volume_loss=1 * u.percent,
             trough_width=gs.sources.mair_trough_width(),
+            horizontal_movement=gs.sources.constant_volume(),
         ),
         south=gs.sources.transverse_trough(
             south,
             volume_loss=1.5 * u.percent,
             trough_width=linear_width_double(0.4),
+            horizontal_movement=gs.sources.constant_volume(),
         ),
     )
 
@@ -430,9 +439,13 @@ def oteo_pair(other):
             trough_width=gs.sources.oteo_trough_width(
                 trough_width_parameter=0.5, depth_volume_ratio=0.9
             ),
+            horizontal_movement=gs.sources.constant_volume(),
         ),
         south=gs.sources.transverse_trough(
-            south, volume_loss=1.5 * u.percent, trough_width=other
+            south,
+            volume_loss=1.5 * u.percent,
+            trough_width=other,
+            horizontal_movement=gs.sources.constant_volume(),
         ),
     )
 
@@ -456,11 +469,13 @@ def test_oteo_troughs_at_depth_sum(case):
                 north,
                 volume_loss=1 * u.percent,
                 trough_width=gs.sources.mair_trough_width(),
+                horizontal_movement=gs.sources.constant_volume(),
             ),
             south=gs.sources.transverse_trough(
                 south,
                 volume_loss=1.5 * u.percent,
                 trough_width=gs.sources.mair_trough_width(),
+                horizontal_movement=gs.sources.constant_volume(),
             ),
         )
     else:
@@ -517,6 +532,7 @@ def gaussian_troughs(tunnel):
             tunnel,
             volume_loss=1 * u.percent,
             trough_width=gs.sources.mair_trough_width(),
+            horizontal_movement=gs.sources.constant_volume(),
         ),
     }
 

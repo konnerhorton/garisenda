@@ -8,6 +8,12 @@ import numpy.typing as npt
 
 from garisenda._inputs import InputRecord, judgments, record, record_method
 from garisenda.sources._critical import find_critical_distances
+from garisenda.sources._horizontal_movement import (
+    CONSTANT_VOLUME_NAME,
+    TOWARD_AXIS_NAME,
+    HorizontalMovement,
+    read_horizontal_movement,
+)
 from garisenda.sources._movement import Flag, MethodRecord, Movement
 from garisenda.sources._section import SectionDerivatives, section_tensors
 from garisenda.sources._segment import (
@@ -44,16 +50,13 @@ EQUATIONS = (
     "A = pi D^2 / 4",
     "Q = V_L A / sqrt(2 pi)",
     "S(o, z) = theta(z) (Q / i) exp(-r^2 / 2), r = o / i",
-    "u_n(o, z) = -c1 r S",
 )
 
 SOURCES = (
     "Gaussian at depth: Mair & Taylor (1997), Theme lecture: Bored tunnelling "
     "in the urban environment, p. 2361. Settlement at depth with the volume "
-    "V_L A: Bracegirdle et al. (1996), Eq. 1, p. 660. Horizontal movement from "
-    "constant volume: Taylor (1995), Tunnelling in soft ground in the UK, "
-    "p. 125; Mair & Taylor (1997), p. 2362. Crown limit: Bracegirdle et al. "
-    "(1996), p. 660."
+    "V_L A: Bracegirdle et al. (1996), Eq. 1, p. 660. Crown limit: Bracegirdle "
+    "et al. (1996), p. 660."
 )
 
 ASSUMPTIONS = (
@@ -62,10 +65,23 @@ ASSUMPTIONS = (
     "The settlement trough is Gaussian at every depth, with the volume V_L A "
     "per unit length at the surface and theta V_L A below it, theta the width "
     "method's (1 for Mair et al. (1993)'s).",
-    "Constant volume (undrained) below the surface, where the trough's volume "
-    "doesn't change with depth, which sets the horizontal movement.",
     "Points below the tunnel crown get the trough at the crown, flagged.",
     "No validity range is checked for volume loss: the sources aren't verified yet.",
+)
+
+HORIZONTAL_HOW = (
+    "Write it as horizontal_movement=gs.sources.constant_volume() (constant "
+    "volume, after Taylor (1995)), for any width method."
+)
+
+WHY_NOT_TOWARD_AXIS = (
+    "movement toward the axis is the surface trough's method; at depth, "
+    "garisenda offers constant volume."
+)
+
+GARISENDA_CONSTANT_VOLUME = (
+    " Applied to the width method {name!r} by garisenda: its source gives no "
+    "horizontal movement."
 )
 
 BELOW_CROWN = (
@@ -111,9 +127,16 @@ FloatArray = npt.NDArray[np.float64]
     "volume_loss=0.5 * gs.units.percent.",
     trough_width="the trough's width at depth depends on the ground, and "
     f"practice uses more than one method. {HOW}",
+    horizontal_movement="the settlement trough alone doesn't give the "
+    "horizontal movement: it takes an assumption about how the ground moves. "
+    f"{HORIZONTAL_HOW}",
 )
 def transverse_trough(
-    tunnel: IdealizedTunnel, *, volume_loss: object, trough_width: object
+    tunnel: IdealizedTunnel,
+    *,
+    volume_loss: object,
+    trough_width: object,
+    horizontal_movement: object,
 ) -> "TransverseTrough":
     """Return the steady-state transverse Gaussian trough at any depth.
 
@@ -132,13 +155,14 @@ def transverse_trough(
       with theta(z) = 1 within 1 mm of the surface and the width method's
       theta below it (1 for Mair's), so the trough's volume per unit length
       is V_L A at the surface and theta V_L A at every depth below it;
-    - horizontal movement along the right-hand normal n: u_n = -c1 r S, in m.
-      It is the only one that keeps the volume constant, du_n/do + dS/dz = 0,
-      and is zero over the axis. Its vectors meet the centerline (c0 / c1) z0
-      below the axis: for Mair's method 0.175 z0 / 0.325 below it (Taylor
-      1995), which gives 65 % of the horizontal movement toward the axis at
-      the surface (Mair & Taylor 1997); for Oteo's methods D/2 below it, the
-      invert, u_n = -(o / (z_i - z)) S. For Oteo's methods it is garisenda's
+    - with `gs.sources.constant_volume()`, horizontal movement along the
+      right-hand normal n: u_n = -c1 r S, in m. It is the only one that
+      keeps the volume constant, du_n/do + dS/dz = 0, and is zero over the
+      axis. Its vectors meet the centerline (c0 / c1) z0 below the axis: for
+      Mair's method 0.175 z0 / 0.325 below it (Taylor 1995), which gives
+      65 % of the horizontal movement toward the axis at the surface (Mair &
+      Taylor 1997); for Oteo's methods D/2 below it, the invert,
+      u_n = -(o / (z_i - z)) S. For Oteo's methods it is garisenda's
       derivation: Oteo et al. (2003) give no horizontal movement.
 
     At the surface, Mair's method has `transverse_surface_trough`'s
@@ -165,6 +189,10 @@ def transverse_trough(
         ``gs.sources.oteo_sagaseta_trough_width(ground_parameter=eta,
         depth_volume_ratio=theta)``. A design judgment with no default,
         recorded by the method's name.
+    horizontal_movement : HorizontalMovement
+        Where the horizontal movement comes from:
+        ``gs.sources.constant_volume()``, for every width method. A design
+        judgment with no default, recorded by the method's name.
 
     Returns
     -------
@@ -174,8 +202,9 @@ def transverse_trough(
     Raises
     ------
     TypeError
-        If a judgment is missing, `volume_loss` is a plain number, or
-        `trough_width` isn't one of the width methods.
+        If a judgment is missing, `volume_loss` is a plain number,
+        `trough_width` isn't one of the width methods, or
+        `horizontal_movement` isn't a method this trough takes.
     ValueError
         If `volume_loss` is outside its physical range.
 
@@ -224,6 +253,20 @@ def transverse_trough(
         expected=TroughWidth,
         how=HOW,
     )
+    horizontal, horizontal_record = read_horizontal_movement(
+        horizontal_movement,
+        function="transverse_trough",
+        accepted=(CONSTANT_VOLUME_NAME,),
+        how=HORIZONTAL_HOW,
+        why=WHY_NOT_TOWARD_AXIS
+        if getattr(horizontal_movement, "name", None) == TOWARD_AXIS_NAME
+        else "",
+    )
+    horizontal_source = horizontal.source
+    horizontal_assumptions = horizontal.assumptions
+    if width.constant_volume_assumptions:
+        horizontal_source += GARISENDA_CONSTANT_VOLUME.format(name=width.name)
+        horizontal_assumptions += width.constant_volume_assumptions
     constants = [
         record(
             name,
@@ -247,12 +290,14 @@ def transverse_trough(
             axis_depth=tunnel.axis_depth, diameter=tunnel.diameter
         ),
         volume_factor=ratio * area / math.sqrt(2 * math.pi),
+        horizontal_movement=horizontal,
         depth_tolerance=DEPTH_TOLERANCE,
         inputs=(
             *tunnel.inputs,
             volume_record,
             width_record,
             *width.inputs,
+            horizontal_record,
             *constants,
         ),
         method=(
@@ -261,8 +306,18 @@ def transverse_trough(
                 (*EQUATIONS, *width.equations),
                 f"{SOURCES} Width ({width.name}): {width.source}",
             ),
+            MethodRecord(
+                f"Horizontal movement, {horizontal.name}",
+                horizontal.equations,
+                horizontal_source,
+            ),
         ),
-        assumptions=(*ASSUMPTIONS, *width.assumptions, *tunnel.assumptions),
+        assumptions=(
+            *ASSUMPTIONS,
+            *width.assumptions,
+            *horizontal_assumptions,
+            *tunnel.assumptions,
+        ),
     )
 
 
@@ -284,6 +339,8 @@ class TransverseTrough:
         (c0, c1), dimensionless, the width method resolved against the tunnel.
     volume_factor : float
         Q = V_L A / sqrt(2 pi), in m^2.
+    horizontal_movement : HorizontalMovement
+        Where the horizontal movement comes from.
     depth_tolerance : float
         Depth in m within which a point counts as at the surface or the crown.
     inputs : tuple of InputRecord
@@ -299,6 +356,7 @@ class TransverseTrough:
     trough_width: TroughWidth
     width_coefficients: tuple[float, float]
     volume_factor: float
+    horizontal_movement: HorizontalMovement
     depth_tolerance: float
     inputs: tuple[InputRecord, ...]
     method: tuple[MethodRecord, ...]

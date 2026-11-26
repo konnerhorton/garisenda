@@ -155,7 +155,10 @@ def north_tunnel():
 
 def trough_of(tunnel):
     return gs.sources.transverse_surface_trough(
-        tunnel, volume_loss=1 * u.percent, trough_width_parameter=0.5
+        tunnel,
+        volume_loss=1 * u.percent,
+        trough_width_parameter=0.5,
+        horizontal_movement=gs.sources.toward_axis(),
     )
 
 
@@ -284,6 +287,7 @@ def mair(*, depth, start_offset=-20, end_offset=20):
         tunnel,
         volume_loss=1 * u.percent,
         trough_width=gs.sources.mair_trough_width(),
+        horizontal_movement=gs.sources.constant_volume(),
     )
     utility = gs.utilities.perpendicular_utility(
         tunnel,
@@ -360,6 +364,7 @@ def building_profile():
         tunnel,
         volume_loss=1 * gs.units.percent,
         trough_width=linear_width_double(0.5),
+        horizontal_movement=gs.sources.constant_volume(),
     )
     wall = gs.buildings.perpendicular_building(
         tunnel,

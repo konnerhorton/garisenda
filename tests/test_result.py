@@ -352,7 +352,10 @@ def made_by_analyses():
         reference_point=(0, 0), azimuth=0 * u.degree, diameter=6.0, axis_depth=20.0
     )
     source = gs.sources.transverse_surface_trough(
-        tunnel, volume_loss=1 * u.percent, trough_width_parameter=0.5
+        tunnel,
+        volume_loss=1 * u.percent,
+        trough_width_parameter=0.5,
+        horizontal_movement=gs.sources.toward_axis(),
     )
     utility = gs.utilities.perpendicular_utility(
         tunnel,

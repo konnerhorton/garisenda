@@ -6,7 +6,10 @@ tunnel = gs.sources.IdealizedTunnel(
     reference_point=(0, 0), azimuth=0 * u.degree, diameter=6.0, axis_depth=20.0
 )
 trough = gs.sources.transverse_surface_trough(
-    tunnel, volume_loss=1 * u.percent, trough_width_parameter=0.5
+    tunnel,
+    volume_loss=1 * u.percent,
+    trough_width_parameter=0.5,
+    horizontal_movement=gs.sources.toward_axis(),
 )
 water_main = gs.utilities.perpendicular_utility(
     tunnel,

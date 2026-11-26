@@ -47,6 +47,7 @@ def trough_at_depth(volume_loss=1 * u.percent):
         tunnel(),
         volume_loss=volume_loss,
         trough_width=linear_width_double(0.5),
+        horizontal_movement=gs.sources.constant_volume(),
     )
 
 
@@ -263,7 +264,10 @@ def twins(separation):
     source = gs.superpose(
         **{
             name: gs.sources.transverse_surface_trough(
-                reference, volume_loss=1 * u.percent, trough_width_parameter=0.5
+                reference,
+                volume_loss=1 * u.percent,
+                trough_width_parameter=0.5,
+                horizontal_movement=gs.sources.toward_axis(),
             )
             for name, reference in (("north", north), ("south", south))
         }
@@ -427,7 +431,10 @@ def jones_tunnel():
 
 def jones_trough():
     return gs.sources.transverse_surface_trough(
-        jones_tunnel(), volume_loss=1.5 * u.percent, trough_width_parameter=0.5
+        jones_tunnel(),
+        volume_loss=1.5 * u.percent,
+        trough_width_parameter=0.5,
+        horizontal_movement=gs.sources.toward_axis(),
     )
 
 
@@ -875,10 +882,16 @@ def test_the_shallower_tunnel_governs_the_depth_limit():
     width = linear_width_double(0.5)
     source = gs.superpose(
         deep=gs.sources.transverse_trough(
-            deep, volume_loss=1 * u.percent, trough_width=width
+            deep,
+            volume_loss=1 * u.percent,
+            trough_width=width,
+            horizontal_movement=gs.sources.constant_volume(),
         ),
         shallow=gs.sources.transverse_trough(
-            shallow, volume_loss=1 * u.percent, trough_width=width
+            shallow,
+            volume_loss=1 * u.percent,
+            trough_width=width,
+            horizontal_movement=gs.sources.constant_volume(),
         ),
     )
     result = check(wall(-30, 60, reference=deep, depth=3.0), source)

@@ -42,6 +42,7 @@ def superpositions(draw):
             tunnel,
             volume_loss=draw(st.floats(0.1, 5.0)) * u.percent,
             trough_width_parameter=draw(st.floats(0.2, 1.0)),
+            horizontal_movement=gs.sources.toward_axis(),
         )
         for name, tunnel in tunnels.items()
     }
