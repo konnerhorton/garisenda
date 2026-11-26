@@ -450,3 +450,7 @@ No change in behavior: every source still gives horizontal movement.
   given"), "none" for an undetermined check with no limit (now "not determined", keyed on `governed_by` NA, so an
   undetermined joint check's `governed_by` is NA too), and a zone without ε_h printed `nan`. `gs.sweep` needed no
   change.
+- Step 9: the bound holds for `constant_volume()` (each width method), `toward_axis()` and Loganathan & Poulos (ν 0.25
+  and 0.5), with margin: on a grid of angles 5–89°, depths 0–16 m and diameters 0.05–1.5 m, every oblique extreme is
+  sin²θ of the square one or less. The resultant curvature peaks on the tunnel's axis, where the lateral curvature is
+  zero (u_n is odd in the offset), so the lateral part never governs. The test reads the check's analytical extremes.
