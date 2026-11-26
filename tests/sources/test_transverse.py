@@ -334,6 +334,8 @@ def test_movement_refuses_a_misshapen_third_derivative():
             movement.third_derivative[:, :, :, :, :2],
             movement.verdict,
             movement.flags,
+            movement.horizontal_given,
+            movement.horizontal_directions,
         )
 
 

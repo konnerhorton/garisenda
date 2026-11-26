@@ -7,7 +7,7 @@ from collections.abc import Callable
 import numpy as np
 import numpy.typing as npt
 
-from garisenda.sources._movement import Movement, Source
+from garisenda.sources._movement import Movement, Source, resolved
 from garisenda.sources._segment import directions, read_segment
 
 FloatArray = npt.NDArray[np.float64]
@@ -225,15 +225,7 @@ def _derivatives(
     movement: Movement, a: FloatArray, v: FloatArray, lat: FloatArray
 ) -> FloatArray:
     """Return d^n(u.e)/ds^n, shape (N, 3, 3): order n = 1-3, then e = a, v, l."""
-    e = np.stack([a, v, lat])
-    result: FloatArray = np.stack(
-        [
-            np.einsum("ei,nij,j->ne", e, movement.gradient, a),
-            np.einsum("ei,nijk,j,k->ne", e, movement.hessian, a, a),
-            np.einsum("ei,nijkl,j,k,l->ne", e, movement.third_derivative, a, a, a),
-        ],
-        axis=1,
-    )
+    result: FloatArray = resolved(movement, np.stack([a, v, lat]), a)[:, 1:, :]
     return result
 
 

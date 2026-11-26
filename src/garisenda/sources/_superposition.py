@@ -278,7 +278,9 @@ class Superposition:
         gradient, Hessian and third derivative are the sums of the sources';
         the verdict at a point is the worst of theirs; and each source's flags
         are kept, one for one, with `Flag.source` set to its name (prefixed for
-        a nested superposition).
+        a nested superposition). Horizontal movement is given at a point only
+        where every source gives it, never as a partial sum, and its
+        directions are all of the sources'.
 
         Parameters
         ----------
@@ -325,6 +327,15 @@ class Superposition:
             third_derivative=_sum(movement.third_derivative for movement in movements),
             verdict=np.array(VERDICTS)[rank],
             flags=flags,
+            horizontal_given=np.all(
+                [movement.horizontal_given for movement in movements], axis=0
+            ),
+            horizontal_directions=np.unique(
+                np.concatenate(
+                    [movement.horizontal_directions for movement in movements]
+                ),
+                axis=0,
+            ),
         )
 
     def critical_distances(

@@ -18,7 +18,7 @@ from garisenda.plot._display import resolve
 from garisenda.plot._profile import SHADE, flag_notes, offset_label
 from garisenda.plot._style import style
 from garisenda.sources._loganathan_poulos import LoganathanPoulos
-from garisenda.sources._movement import Source
+from garisenda.sources._movement import Source, resolved
 from garisenda.sources._superposition import (
     PARALLEL_TOLERANCE,
     Superposition,
@@ -237,8 +237,11 @@ def cross_section(
                 y=plan[clear, 1],
                 depth=np.full(int(clear.sum()), depth),
             )
-            drawn["vertical"][clear] = movement.displacement[:, 2]
-            drawn["horizontal"][clear] = movement.displacement[:, :2] @ normal
+            parts = resolved(
+                movement, np.array([[0.0, 0.0, 1.0], [*normal, 0.0]]), order=0
+            )[:, 0, :]
+            drawn["vertical"][clear] = parts[:, 0]
+            drawn["horizontal"][clear] = parts[:, 1]
         return drawn
 
     surface = surface_of(source)

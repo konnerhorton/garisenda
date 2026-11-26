@@ -13,7 +13,12 @@ from garisenda.sources._horizontal_movement import (
     HorizontalMovement,
     read_horizontal_movement,
 )
-from garisenda.sources._movement import Flag, MethodRecord, Movement
+from garisenda.sources._movement import (
+    PERPENDICULAR_TOLERANCE,
+    Flag,
+    MethodRecord,
+    Movement,
+)
 from garisenda.sources._segment import (
     check_outside_bore,
     directions,
@@ -349,7 +354,7 @@ class TransverseSurfaceTrough:
         roots = [0.0, 1.0, math.sqrt(3)]
         _, _, lateral = directions(start_m, end_m)
         n_x, n_y = self.tunnel.normal
-        if abs(n_x * lateral[0] + n_y * lateral[1]) > 1e-10:
+        if abs(n_x * lateral[0] + n_y * lateral[1]) > PERPENDICULAR_TOLERANCE:
             roots += [math.sqrt(3 - math.sqrt(6)), math.sqrt(3 + math.sqrt(6))]
         targets = np.array(sorted({sign * root for root in roots for sign in (-1, 1)}))
         targets *= i
@@ -447,5 +452,12 @@ class TransverseSurfaceTrough:
                 ),
             )
         return Movement(
-            displacement, gradient, hessian, third_derivative, verdict, flags
+            displacement,
+            gradient,
+            hessian,
+            third_derivative,
+            verdict,
+            flags,
+            horizontal_given=np.ones(len(o), dtype=bool),
+            horizontal_directions=horizontal[None, :],
         )

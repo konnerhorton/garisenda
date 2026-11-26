@@ -15,8 +15,8 @@ from garisenda._result import Result
 from garisenda._units import PlainNumber
 from garisenda.buildings._building import Building
 from garisenda.profile._movement_profile import MERGE_TOLERANCE, merge_stations
-from garisenda.sources._critical import _derivatives, _with_distances
-from garisenda.sources._movement import Source
+from garisenda.sources._critical import _with_distances
+from garisenda.sources._movement import Source, resolved
 from garisenda.sources._segment import directions
 from garisenda.utilities._utility import Utility
 
@@ -173,7 +173,8 @@ def along_line(asset: Asset, source: Source) -> Along:
             raise ValueError(
                 f"{where}: {_with_distances(str(error), distance)}"
             ) from error
-        return _derivatives(movement, a, v, lat), movement.displacement
+        components = resolved(movement, np.stack([a, v, lat]), a)
+        return components[:, 1:, :], components[:, 0, :]
 
     return Along(length, feature, derivatives, (a, v, lat))
 

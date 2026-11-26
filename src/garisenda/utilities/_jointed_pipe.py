@@ -447,7 +447,6 @@ def _joint_peaks(utility: Utility, source: Source, length: float) -> FloatArray:
     """
     line = along_line(utility, source)
     pipe, feature = line.length, line.feature
-    _, vertical, lateral = line.directions
     step = CRITICAL_DISTANCE_SAMPLING * feature
     tolerance = CRITICAL_DISTANCE_TOLERANCE
 
@@ -465,8 +464,8 @@ def _joint_peaks(utility: Utility, source: Source, length: float) -> FloatArray:
         """theta_v theta_v' + theta_l theta_l' at s = L + t, shape (N, 1)."""
         (d0, u0), (d1, u1), (d2, u2) = shifted(length + t, (-length, 0.0, length))
         total = np.zeros(t.size)
-        for index, direction in ((1, vertical), (2, lateral)):
-            theta = (u2 @ direction - 2 * (u1 @ direction) + u0 @ direction) / length
+        for index in (1, 2):
+            theta = (u2[:, index] - 2 * u1[:, index] + u0[:, index]) / length
             gradient = (
                 d2[:, 0, index] - 2 * d1[:, 0, index] + d0[:, 0, index]
             ) / length

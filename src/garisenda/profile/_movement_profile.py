@@ -11,7 +11,14 @@ from garisenda._asset import Asset, asset_name
 from garisenda._inputs import judgments, record
 from garisenda._result import Result, empty_checks
 from garisenda.sources._critical import _with_distances
-from garisenda.sources._movement import Flag, MethodRecord, Source, Verdict, worst
+from garisenda.sources._movement import (
+    Flag,
+    MethodRecord,
+    Source,
+    Verdict,
+    resolved,
+    worst,
+)
 from garisenda.sources._segment import InsideBoreError, directions
 
 MERGE_TOLERANCE = 1e-6
@@ -229,15 +236,8 @@ def profile_rows(
         message = _with_distances(str(error), distance)
         raise ValueError(f"{where}: {message}{_bore_remedy(asset, error)}") from error
 
-    gradient, hessian = movement.gradient, movement.hessian
-
-    def first(e: FloatArray) -> FloatArray:
-        result: FloatArray = np.einsum("i,nij,j->n", e, gradient, a)
-        return result
-
-    def second(e: FloatArray) -> FloatArray:
-        result: FloatArray = np.einsum("i,nijk,j,k->n", e, hessian, a, a)
-        return result
+    # [n, order, direction]: u.e, d(u.e)/ds, d2(u.e)/ds2 for e = a, v, l.
+    components = resolved(movement, np.stack([a, v, lat]), a, order=2)
 
     columns: dict[str, object] = {
         "distance": distance,
@@ -252,15 +252,15 @@ def profile_rows(
         columns["station"] = np.atleast_1d(station)
         columns["offset"] = np.atleast_1d(offset)
     columns |= {
-        "along": movement.displacement @ a,
-        "vertical": movement.displacement @ v,
-        "lateral": movement.displacement @ lat,
-        "along_strain": first(a),
-        "along_strain_gradient": second(a),
-        "vertical_slope": first(v),
-        "vertical_curvature": second(v),
-        "lateral_slope": first(lat),
-        "lateral_curvature": second(lat),
+        "along": components[:, 0, 0],
+        "vertical": components[:, 0, 1],
+        "lateral": components[:, 0, 2],
+        "along_strain": components[:, 1, 0],
+        "along_strain_gradient": components[:, 2, 0],
+        "vertical_slope": components[:, 1, 1],
+        "vertical_curvature": components[:, 2, 1],
+        "lateral_slope": components[:, 1, 2],
+        "lateral_curvature": components[:, 2, 2],
         "critical": is_critical,
         "verdict": movement.verdict.astype(str),
     }

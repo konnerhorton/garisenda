@@ -552,10 +552,9 @@ def _zones(line: Along, low: float, high: float) -> list[Zone]:
 
 def _zone(line: Along, number: int, start: float, end: float) -> Zone:
     """Return a zone's chord, Delta and eps_h, by root-finding on w' - chord slope."""
-    a, v, _ = line.directions
     length = end - start
     _, ends = line.derivatives(np.array([start, end]))
-    settlement, along = ends @ v, ends @ a
+    along, settlement = ends[:, 0], ends[:, 1]
     slope = float(settlement[1] - settlement[0]) / length
     horizontal = float(along[1] - along[0]) / length
 
@@ -566,7 +565,7 @@ def _zone(line: Along, number: int, start: float, end: float) -> Zone:
     step = CRITICAL_DISTANCE_SAMPLING * line.feature
     samples = start + np.linspace(0.0, length, max(math.ceil(length / step), 1) + 1)
     sampled, displacement = line.derivatives(samples)
-    largest = float(np.max(np.abs(displacement @ v)))
+    largest = float(np.max(np.abs(displacement[:, 1])))
     scale = max(float(np.max(np.abs(sampled[:, 0, 1] - slope))), largest / line.feature)
     found = start + find_zeros(
         departure,
@@ -578,7 +577,7 @@ def _zone(line: Along, number: int, start: float, end: float) -> Zone:
     chord = (float(settlement[0]), slope)
     if found.size:
         _, at = line.derivatives(found)
-        deflection = at @ v - (chord[0] + slope * (found - start))
+        deflection = at[:, 1] - (chord[0] + slope * (found - start))
         index = int(np.argmax(np.abs(deflection)))
         signed, where = float(deflection[index]), float(found[index])
     else:

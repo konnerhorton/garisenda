@@ -26,7 +26,14 @@ from garisenda.profile._movement_profile import (
     profile_rows,
 )
 from garisenda.sources._critical import _with_distances, find_zeros
-from garisenda.sources._movement import Flag, MethodRecord, Source, Verdict, worst
+from garisenda.sources._movement import (
+    Flag,
+    MethodRecord,
+    Source,
+    Verdict,
+    resolved,
+    worst,
+)
 from garisenda.sources._segment import directions
 from garisenda.sources._transverse_trough import (
     CRITICAL_DISTANCE_SAMPLING,
@@ -504,8 +511,9 @@ def _with_discrete(
             f"interval of {interval:g} m: {_with_distances(str(error), inside)}"
         ) from error
     components = np.full((3, *samples.shape), np.nan)
-    for index, direction in enumerate((a, v, lat)):
-        components[index][~beyond] = movement.displacement @ direction
+    sampled = resolved(movement, np.stack([a, v, lat]), order=0)[:, 0, :]
+    for index in range(3):
+        components[index][~beyond] = sampled[:, index]
     along, vertical, lateral = components
     with np.errstate(invalid="ignore"):
         strain = (along[1] - along[0]) / interval

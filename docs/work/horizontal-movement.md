@@ -431,3 +431,7 @@ No change in behavior: every source still gives horizontal movement.
   tunnel (surface, above the crown, below it). Oteo's horizontal-movement assumption and "the source gives none" moved
   from the width's source and assumptions to a new `TroughWidth.constant_volume_assumptions`, added (with "applied by
   garisenda" on the horizontal `MethodRecord`) only when the trough uses `constant_volume()`.
+- Step 3: the helper is `garisenda.sources._movement.resolved(movement, e, along, *, order)`, returning (N, order + 1,
+  K). There was no named perpendicularity tolerance in `_critical.py`: the 1e-10 was inline in
+  `TransverseSurfaceTrough.critical_distances`; it is now `PERPENDICULAR_TOLERANCE` in `_movement.py`, used by both.
+  `Along.derivatives` returns the (N, 3) components along, vertical and lateral, not the raw displacement.

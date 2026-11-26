@@ -548,7 +548,11 @@ class LoganathanPoulos:
         verdict = np.full(len(o), "within")
         flags = (Flag("within", RANGE, RANGE_LIMIT, tuple(range(len(o)))),)
         return Movement(
-            *section_tensors(derivatives, self.tunnel.normal), verdict, flags
+            *section_tensors(derivatives, self.tunnel.normal),
+            verdict,
+            flags,
+            horizontal_given=np.ones(len(o), dtype=bool),
+            horizontal_directions=np.array([[*self.tunnel.normal, 0.0]]),
         )
 
     def _section_derivatives(self, o: FloatArray, z: FloatArray) -> SectionDerivatives:

@@ -580,5 +580,9 @@ class TransverseTrough:
                 for reason, limit in width.range_flags
             )
         return Movement(
-            *section_tensors(derivatives, self.tunnel.normal), verdict, flags
+            *section_tensors(derivatives, self.tunnel.normal),
+            verdict,
+            flags,
+            horizontal_given=np.ones(len(o), dtype=bool),
+            horizontal_directions=np.array([[*self.tunnel.normal, 0.0]]),
         )
