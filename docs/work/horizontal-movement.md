@@ -439,3 +439,10 @@ No change in behavior: every source still gives horizontal movement.
   (duplicates removed), not two; the test checks that. A source with `None` computes its field as with the method and
   then sets the x and y rows to NaN (`without_horizontal`): feeding NaN u_n into `section_tensors` would make the depth
   rows NaN too (NaN × 0).
+- Step 6: the ends flag now comes from each station's reach to an end, not from NaN discrete values, which with `None`
+  would be every station. The analytical radius of curvature was ∞ where the curvature was NaN; it is NaN now. An
+  undetermined check has every value field NaN and `governed_by` NA, not the extreme of the other stations. The joint
+  checks need the profile's `along` (pullout) and `vertical` and `lateral` (rotation) at every station; the barrel's
+  flag names them too (`barrel(..., extra_needs=...)`). Case G's utility builder is `golden_line` in `tests/doubles.py`.
+- Step 7: AC 11 compares against `toward_axis()`, not `constant_volume()`: Jones (2022)'s case is a surface trough. The
+  zone checks keep their `zone` number with `category` NA; `damage_category` has `zone` NA too.
