@@ -6,7 +6,12 @@ import math
 import numpy as np
 import pandas as pd
 import pytest
-from doubles import linear_width_double
+from doubles import (
+    continuous_check,
+    golden_line,
+    linear_width_double,
+    trough_at_depth,
+)
 
 import garisenda as gs
 from garisenda.utilities._continuous_pipe import governing_value
@@ -802,3 +807,126 @@ def test_input_names_are_unique(case_a):
     names = [entry.name for entry in case_a.inputs]
     assert len(names) == len(set(names))
     assert "utility.diameter" in names
+
+
+# horizontal-movement spec, ACs 8 and 9: a source without horizontal movement.
+
+AXIAL_CHECKS = [
+    "axial_tension",
+    "axial_compression",
+    "tensile_strain",
+    "compressive_strain",
+]
+CURVATURE_CHECKS = ["bending", "radius_of_curvature"]
+SQUARE = ((0, -30, 2), (0, 30, 2))
+OBLIQUE_45 = ((-30, -30, 2), (30, 30, 2))
+
+
+def check_without_horizontal_movement(ends, **limits):
+    """Case G's trough at depth checked on `ends`, with None and with the method."""
+    utility = golden_line(*ends)
+    results = []
+    for method in (None, gs.sources.constant_volume()):
+        profile = gs.movement_profile(utility, trough_at_depth(method), spacing=1 * u.m)
+        results.append(
+            continuous_check(profile)
+            if not limits
+            else gs.check_continuous_pipe(
+                profile,
+                interval=1.0,
+                interaction="greenfield",
+                **limits,
+            )
+        )
+    return results
+
+
+def assert_undetermined(checks, names):
+    for name in names:
+        row = checks.loc[name]
+        for column in (
+            "value",
+            "utilization",
+            "governing_distance",
+            "analytical",
+            "discrete",
+        ):
+            assert math.isnan(row[column]), (name, column)
+        assert row["passes"] is pd.NA, name
+        assert row["governed_by"] is None or pd.isna(row["governed_by"]), name
+
+
+def test_square_pipe_without_horizontal_movement():
+    without, method = check_without_horizontal_movement(SQUARE)
+    checks = without.checks.set_index("check")
+    assert_undetermined(checks, AXIAL_CHECKS)
+    expected = method.checks.set_index("check")
+    for name in CURVATURE_CHECKS:
+        for column in ("value", "utilization", "analytical", "discrete", "limit"):
+            assert checks.loc[name, column] == pytest.approx(
+                expected.loc[name, column], rel=1e-12
+            ), (name, column)
+        for column in ("governing_distance", "analytical_distance"):
+            assert np.isclose(
+                checks.loc[name, column],
+                expected.loc[name, column],
+                rtol=0,
+                atol=1e-9,
+            ), (name, column)
+        assert checks.loc[name, "passes"] == expected.loc[name, "passes"]
+        assert checks.loc[name, "governed_by"] == expected.loc[name, "governed_by"]
+
+
+def test_a_zero_limit_leaves_the_checks_undetermined():
+    zero = 0 * u.dimensionless
+    without, _ = check_without_horizontal_movement(
+        SQUARE,
+        tensile_strain_limit=zero,
+        compressive_strain_limit=zero,
+        bending_strain_limit=zero,
+        radius_of_curvature_limit=0 * u.m,
+    )
+    checks = without.checks.set_index("check")
+    assert_undetermined(checks, AXIAL_CHECKS)
+    assert checks.loc["bending", "utilization"] == math.inf
+    assert not checks.loc["bending", "passes"]
+
+
+def test_the_ends_flag_and_the_undetermined_flag():
+    without, method = check_without_horizontal_movement(SQUARE)
+    distance = without.values["distance"].to_numpy()
+    ends = next(f for f in without.warnings if f.reason.startswith("No discrete"))
+    within_reach = np.flatnonzero(
+        (distance < 1.0 - 1e-6) | (distance > 60.0 - 1.0 + 1e-6)
+    )
+    assert ends.points == tuple(within_reach)
+    (flag,) = [f for f in without.warnings if f.reason.startswith("Not determined")]
+    assert flag.verdict == "within"
+    for name in AXIAL_CHECKS:
+        assert name in flag.reason
+    for name in CURVATURE_CHECKS:
+        assert name not in flag.reason
+    assert "axial strain" in flag.reason
+    assert flag.points == tuple(range(len(distance)))
+    assert not any(f.reason.startswith("Not determined") for f in method.warnings)
+    assert without.validity == method.validity
+
+
+def test_oblique_pipe_without_horizontal_movement():
+    without, _ = check_without_horizontal_movement(OBLIQUE_45)
+    checks = without.checks.set_index("check")
+    assert_undetermined(checks, AXIAL_CHECKS + CURVATURE_CHECKS)
+    (flag,) = [f for f in without.warnings if f.reason.startswith("Not determined")]
+    assert "the resultant curvature" in flag.reason
+    assert without.values["radius_of_curvature"].isna().all()
+
+
+@pytest.mark.parametrize("ends", [SQUARE, OBLIQUE_45], ids=["square", "oblique"])
+def test_peaks_without_horizontal_movement_are_the_given_ones(ends):
+    # AC 8: the added peaks are finite, and each is one the method's check has.
+    without, method = check_without_horizontal_movement(ends)
+    critical = without.values.loc[without.values["critical"], "distance"].to_numpy()
+    assert np.isfinite(without.values["distance"]).all()
+    reference = method.values.loc[method.values["critical"], "distance"].to_numpy()
+    for distance in critical:
+        assert np.isclose(reference, distance, rtol=0, atol=1e-9).any(), distance

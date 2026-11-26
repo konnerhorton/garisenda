@@ -23,7 +23,7 @@ from garisenda._inputs import InputRecord, Sourced, judgments, preset_caveats, r
 from garisenda._result import CHECK_TYPES, Result, checks_frame
 from garisenda._units import units
 from garisenda.profile._movement_profile import MERGE_TOLERANCE
-from garisenda.sources._critical import find_zeros
+from garisenda.sources._critical import find_zeros, largest, largest_displacement
 from garisenda.sources._movement import MethodRecord, Source
 from garisenda.sources._transverse_trough import (
     CRITICAL_DISTANCE_SAMPLING,
@@ -35,7 +35,7 @@ from garisenda.utilities._continuous_pipe import (
 from garisenda.utilities._continuous_pipe import (
     METHOD as BARREL_METHOD,
 )
-from garisenda.utilities._continuous_pipe import barrel
+from garisenda.utilities._continuous_pipe import barrel, determined
 from garisenda.utilities._utility import Utility
 
 METHOD = MethodRecord(
@@ -63,6 +63,13 @@ JOINT_UNITS = {
     "joint_rotation": "rad",
     "joint_opening": "m",
     "joint_outer_opening": "m",
+}
+
+# The profile columns each joint check needs at every station: a joint's
+# rotation and opening come from the displacements at its neighbors.
+JOINT_NEEDS: dict[str, tuple[str, ...]] = {
+    "joint_rotation": ("vertical", "lateral"),
+    "joint_pullout": ("along",),
 }
 
 JOINT_ASSUMPTIONS = (
@@ -228,10 +235,17 @@ def check_jointed_pipe(
         their ``discrete`` fields: ``governed_by`` is ``"discrete"``. A pipe
         too short for any joint (l < 2L for rotation, l < L for the
         opening) has that check's value NaN and ``passes`` NA; where
-        positions exist but none opens, the pullout is NaN and passes. The
-        inputs record ``pipe_type``, ``pipe_length`` (from the table, with
-        its source), ``interaction`` and the six limits, and the
-        assumptions add every preset's caveats.
+        positions exist but none opens, the pullout is NaN and passes.
+        Where the source gives no horizontal movement along the pipe
+        (``horizontal_movement=None``), the opening, outer opening and
+        closure are NaN and ``joint_pullout`` is not determined (value NaN,
+        ``passes`` NA), as are the barrel's axial and combined checks; on a
+        pipe oblique to the tunnel or changing depth, whose lateral or
+        vertical movement then isn't given, ``joint_rotation`` is too. The
+        flag naming undetermined checks covers the joint checks as well as
+        the barrel's. The inputs record ``pipe_type``, ``pipe_length``
+        (from the table, with its source), ``interaction`` and the six
+        limits, and the assumptions add every preset's caveats.
 
     Raises
     ------
@@ -281,6 +295,7 @@ def check_jointed_pipe(
         limits,
         extra_peaks=_joint_peaks(utility, source, length),
         ends_reason=_ends_reason(pipe, length),
+        extra_needs=JOINT_NEEDS,
     )
     values = _with_joints(values, length, utility.diameter / 2)
     checks = pd.concat(
@@ -290,8 +305,10 @@ def check_jointed_pipe(
                 values,
                 rotation_limit,
                 pullout_limit,
-                rotation_determined=pipe >= 2 * length - MERGE_TOLERANCE,
-                pullout_determined=pipe >= length - MERGE_TOLERANCE,
+                rotation_determined=pipe >= 2 * length - MERGE_TOLERANCE
+                and determined(values, JOINT_NEEDS["joint_rotation"]),
+                pullout_determined=pipe >= length - MERGE_TOLERANCE
+                and determined(values, JOINT_NEEDS["joint_pullout"]),
             ),
         ],
         ignore_index=True,
@@ -497,13 +514,11 @@ def _joint_peaks(utility: Utility, source: Source, length: float) -> FloatArray:
         if span <= tolerance:
             continue
         samples = np.linspace(0.0, span, max(math.ceil(span / step), 1) + 1)
+        # Only given values count, as in the continuous check's peaks.
         sampled = function(samples)
-        largest = float(
-            np.max(np.linalg.norm(line.derivatives(samples + start)[1], axis=1))
-        )
-        scale = largest * size
+        scale = largest_displacement(line.derivatives(samples + start)[1]) * size
         floor = scale**2 / feature if function is rotation_gradient else scale / feature
-        scales = np.maximum(np.max(np.abs(sampled), axis=0), [floor])
+        scales = np.maximum([largest(sampled[:, 0])], [floor])
         zeros = find_zeros(
             function, length=span, step=step, tolerance=tolerance, scales=scales
         )
@@ -563,7 +578,7 @@ def _joint_checks(
     """Return the two joint checks."""
     distance = values["distance"].to_numpy(dtype=np.float64)
     rows: list[dict[str, Any]] = []
-    for name, column, unit, limit, determined in (
+    for name, column, unit, limit, is_determined in (
         (
             "joint_rotation",
             "joint_rotation",
@@ -575,8 +590,10 @@ def _joint_checks(
     ):
         column_values: FloatArray = values[column].to_numpy(dtype=np.float64)
         value, at = extreme(column_values, distance, 1)
+        if not is_determined:
+            value, at = math.nan, math.nan
         utilization, passes = check_utilization(
-            value, limit, smallest=False, determined=determined
+            value, limit, smallest=False, determined=is_determined
         )
         rows.append(
             {

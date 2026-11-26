@@ -25,7 +25,12 @@ from garisenda.profile._movement_profile import (
     MERGE_TOLERANCE,
     profile_rows,
 )
-from garisenda.sources._critical import _with_distances, find_zeros
+from garisenda.sources._critical import (
+    _with_distances,
+    find_zeros,
+    largest,
+    largest_displacement,
+)
 from garisenda.sources._movement import (
     Flag,
     MethodRecord,
@@ -124,6 +129,25 @@ UNITS = {
     "tensile_strain": "dimensionless",
     "compressive_strain": "dimensionless",
     "radius_of_curvature": "m",
+}
+
+# The analytical columns each check needs at every station to be determined.
+NEEDS: dict[str, tuple[str, ...]] = {
+    "axial_tension": ("axial_strain",),
+    "axial_compression": ("axial_strain",),
+    "bending": ("resultant_curvature",),
+    "tensile_strain": ("axial_strain", "resultant_curvature"),
+    "compressive_strain": ("axial_strain", "resultant_curvature"),
+    "radius_of_curvature": ("resultant_curvature",),
+}
+
+# What each needed column is, for the flag naming undetermined checks.
+NEEDED_WORDS = {
+    "axial_strain": "axial strain",
+    "resultant_curvature": "the resultant curvature",
+    "along": "the movement along the pipe",
+    "vertical": "the vertical movement",
+    "lateral": "the lateral movement",
 }
 
 DISCRETE_UNITS = {
@@ -294,6 +318,20 @@ def check_continuous_pipe(
         validity and warnings are the recomputed profile's, plus a
         ``"within"`` flag naming the rows with no discrete value and why.
 
+        Where the source gives no horizontal movement (a trough made with
+        ``horizontal_movement=None``), the profile columns that depend on it
+        are NaN, and so are the values computed from them. A check is then
+        not determined if its analytical value is missing at any row, since
+        the extreme over the other rows could miss the peak: axial tension
+        and compression and the two combined strains where axial strain
+        isn't given, bending and radius where the resultant curvature isn't
+        (on a pipe that is oblique to a tunnel or changes depth). Such a
+        check has ``value``, its distances, ``analytical``, ``discrete`` and
+        ``utilization`` NaN, ``governed_by`` and ``passes`` NA, even with a
+        zero limit: not determined is never a pass. A further ``"within"``
+        flag names those checks and the rows lacking the values; the ends
+        flag covers only the rows within reach of an end.
+
     Raises
     ------
     TypeError
@@ -375,12 +413,15 @@ def barrel(
     *,
     extra_peaks: FloatArray | None = None,
     ends_reason: str = "",
+    extra_needs: dict[str, tuple[str, ...]] | None = None,
 ) -> tuple[pd.DataFrame, tuple[Flag, ...], Verdict, pd.DataFrame]:
     """Return the barrel's values, flags, validity and six checks at `interval`.
 
     The rows are the profile's stations, the peaks `_peaks` finds and
     `extra_peaks`, all marked critical. `ends_reason` is added to the ends
-    flag's reason.
+    flag's reason. `extra_needs` names the caller's own checks and the
+    columns they need, so the flag naming undetermined checks covers them
+    too.
     """
     radius = utility.diameter / 2
     peaks = _peaks(utility, source, radius)
@@ -396,7 +437,60 @@ def barrel(
     values = _with_discrete(values, utility, source, interval, radius)
     ends = _ends_flag(values, interval, ends_reason)
     checks = _checks(values, limits)
-    return values, (*flags, ends), worst([validity, ends.verdict]), checks
+    added = [ends]
+    undetermined = undetermined_flag(values, NEEDS | (extra_needs or {}))
+    if undetermined is not None:
+        added.append(undetermined)
+    verdict = worst([validity, *(flag.verdict for flag in added)])
+    return values, (*flags, *added), verdict, checks
+
+
+def determined(values: pd.DataFrame, columns: tuple[str, ...]) -> bool:
+    """Return whether every station has a value in each of `columns`."""
+    return not bool(values[list(columns)].isna().to_numpy().any())
+
+
+def undetermined_flag(
+    values: pd.DataFrame, needs: dict[str, tuple[str, ...]]
+) -> Flag | None:
+    """Flag the checks that a value missing at some station leaves undetermined.
+
+    `needs` maps each check to the columns it needs at every station. The
+    flag names the checks, grouped by what is missing, and covers the
+    stations where it is; None if every check is determined.
+    """
+    groups: dict[tuple[str, ...], list[str]] = {}
+    for check, columns in needs.items():
+        missing = tuple(
+            column for column in columns if not determined(values, (column,))
+        )
+        if missing:
+            groups.setdefault(missing, []).append(check)
+    if not groups:
+        return None
+    parts = [
+        f"{_listed(checks)}, since {_listed([NEEDED_WORDS[c] for c in missing])} "
+        "isn't given at every station"
+        for missing, checks in groups.items()
+    ]
+    lacking = sorted({column for missing in groups for column in missing})
+    rows = values[lacking].isna().any(axis=1).to_numpy()
+    return Flag(
+        "within",
+        f"Not determined: {'; '.join(parts)}. The source gives no horizontal "
+        "movement there, so these values are NaN: a check that needs a value "
+        "missing at any station has value and utilization NaN and passes NA, "
+        "never a pass. The other checks are determined as usual.",
+        "values the checks need, given at every station",
+        tuple(int(index) for index in np.flatnonzero(rows)),
+    )
+
+
+def _listed(words: list[str]) -> str:
+    """Return the words joined with commas and a final "and"."""
+    if len(words) == 1:
+        return words[0]
+    return f"{', '.join(words[:-1])} and {words[-1]}"
 
 
 def _peaks(utility: Utility, source: Source, radius: float) -> FloatArray:
@@ -412,16 +506,21 @@ def _peaks(utility: Utility, source: Source, radius: float) -> FloatArray:
     # the feature length f, whichever is larger.
     step = CRITICAL_DISTANCE_SAMPLING * feature
     samples = np.linspace(0.0, length, max(math.ceil(length / step), 1) + 1)
+    # Only given values count: a function that isn't given (NaN where the
+    # source gives no horizontal movement) brackets nothing and sets no scale.
     sampled, displacement = derivatives(samples)
-    largest = float(np.max(np.linalg.norm(displacement, axis=1)))
+    size = largest_displacement(displacement)
     floor = np.array(
         [
-            2 * largest**2 / feature**5,
-            largest / feature**2 + radius * largest / feature**3,
-            largest / feature**2 + radius * largest / feature**3,
+            2 * size**2 / feature**5,
+            size / feature**2 + radius * size / feature**3,
+            size / feature**2 + radius * size / feature**3,
         ]
     )
-    scales = np.maximum(np.max(np.abs(_peak_functions(sampled, radius)), axis=0), floor)
+    peak_functions = _peak_functions(sampled, radius)
+    scales = np.maximum(
+        [largest(peak_functions[:, index]) for index in range(3)], floor
+    )
     return find_zeros(
         functions,
         length=length,
@@ -463,6 +562,7 @@ def _with_strains(values: pd.DataFrame, radius: float) -> pd.DataFrame:
     bending = radius * curvature
     with np.errstate(divide="ignore"):
         radius_of_curvature = np.where(curvature > 0, 1 / curvature, np.inf)
+    radius_of_curvature[np.isnan(curvature)] = np.nan
     columns = {
         "axial_strain": strain.copy(),
         "vertical_bending_strain": radius * vertical,
@@ -547,12 +647,17 @@ def _with_discrete(
 
 
 def _ends_flag(values: pd.DataFrame, interval: float, extra: str = "") -> Flag:
-    """Flag the stations with no discrete axial strain or curvature."""
-    missing = (
-        values["discrete_axial_strain"].isna()
-        | values["discrete_resultant_curvature"].isna()
+    """Flag the stations with no discrete curvature, a sample beyond an end.
+
+    Found from the stations' distances, not from NaN, so stations NaN because
+    the source doesn't give a value aren't counted. Curvature's reach, h,
+    covers axial strain's, h/2.
+    """
+    distance = values["distance"].to_numpy(dtype=np.float64)
+    length = float(distance[-1])
+    missing = (distance - interval < -MERGE_TOLERANCE) | (
+        distance + interval > length + MERGE_TOLERANCE
     )
-    length = float(values["distance"].iloc[-1])
     reason = (
         "No discrete value where a sample would fall beyond the pipe's end: "
         f"axial strain within h/2 = {interval / 2:g} m of an end, curvature "
@@ -570,7 +675,7 @@ def _ends_flag(values: pd.DataFrame, interval: float, extra: str = "") -> Flag:
         "within",
         reason,
         f"discrete samples within the pipe (interval h = {interval:g} m)",
-        tuple(int(index) for index in np.flatnonzero(missing.to_numpy())),
+        tuple(int(index) for index in np.flatnonzero(missing)),
     )
 
 
@@ -579,6 +684,23 @@ def _checks(values: pd.DataFrame, limits: dict[str, float]) -> pd.DataFrame:
     distance = values["distance"].to_numpy(dtype=np.float64)
     rows: list[dict[str, Any]] = []
     for name, column, sign, limit_name, unit in CHECKS:
+        limit = limits[limit_name]
+        if not determined(values, NEEDS[name]):
+            utilization, passes = check_utilization(
+                math.nan, limit, smallest=sign == 0, determined=False
+            )
+            rows.append(
+                {
+                    "check": name,
+                    "value": math.nan,
+                    "unit": unit,
+                    "limit": limit,
+                    "utilization": utilization,
+                    "passes": passes,
+                    "governed_by": None,
+                }
+            )
+            continue
         analytical, analytical_distance = extreme(
             values[column].to_numpy(dtype=np.float64), distance, sign
         )
@@ -592,7 +714,6 @@ def _checks(values: pd.DataFrame, limits: dict[str, float]) -> pd.DataFrame:
             discrete_distance,
             smallest=sign == 0,
         )
-        limit = limits[limit_name]
         utilization, passes = check_utilization(value, limit, smallest=sign == 0)
         rows.append(
             {

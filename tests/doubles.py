@@ -160,3 +160,21 @@ def trough_at_depth(horizontal_movement, tunnel=None, width=None):
         trough_width=width or gs.sources.mair_trough_width(),
         horizontal_movement=horizontal_movement,
     )
+
+
+def golden_line(start, end, utility_id="G-1"):
+    """A 0.3 m utility from (station, offset, depth) ends, about case G's tunnel."""
+    t = golden_tunnel()
+
+    def point(station, offset, depth):
+        return [
+            t.reference_x + station * t.tangent[0] + offset * t.normal[0],
+            t.reference_y + station * t.tangent[1] + offset * t.normal[1],
+            depth,
+        ]
+
+    return gs.utilities.Utility(
+        utility_id=utility_id,
+        vertices=np.array([point(*start), point(*end)]),
+        diameter=0.3,
+    )

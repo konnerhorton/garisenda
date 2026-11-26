@@ -10,7 +10,7 @@ from doubles import (
     G_MAXIMUM_SETTLEMENT,
     G_SLOPE_AT_I,
     G_TROUGH_WIDTH,
-    golden_tunnel,
+    golden_line,
     linear_width_double,
     surface_trough,
     trough_at_depth,
@@ -593,22 +593,7 @@ def golden(value, expected, figures=5):
     assert abs(value - expected) <= 0.005 * abs(expected) + unit / 2
 
 
-def line(start, end, utility_id="G-1"):
-    """A utility from (station, offset, depth) ends, relative to case G's tunnel."""
-    t = golden_tunnel()
-
-    def point(station, offset, depth):
-        return [
-            t.reference_x + station * t.tangent[0] + offset * t.normal[0],
-            t.reference_y + station * t.tangent[1] + offset * t.normal[1],
-            depth,
-        ]
-
-    return gs.utilities.Utility(
-        utility_id=utility_id,
-        vertices=np.array([point(*start), point(*end)]),
-        diameter=0.3,
-    )
+line = golden_line
 
 
 def profile(source, utility):
