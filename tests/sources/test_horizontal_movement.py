@@ -29,9 +29,10 @@ WIDTHS = {
 FROZEN = (
     pathlib.Path(__file__).parent / "data" / "fields_before_horizontal_movement.npz"
 )
-# The copy was saved on numpy 2, where the fields match it exactly; numpy 1.26
-# (the floor) rounds a few values differently, by 2 ulp at most.
-ROUNDING = 0.0 if int(np.__version__.split(".")[0]) >= 2 else 1e-15
+# The copy was saved on numpy 2 on Linux. numpy 1.26 (the floor) and the math
+# libraries of macOS and Windows round a few values differently, by 2 ulp at
+# most (a relative 4e-16 seen in CI), so a few ulp are allowed everywhere.
+ROUNDING = 1e-15
 FIELDS = ("displacement", "gradient", "hessian", "third_derivative")
 
 
