@@ -5,10 +5,10 @@
 Last checkpoint: 2, after Loganathan & Poulos (1998), 2026-11-15, `b221932`.
 
 ## In progress
-- **What a result can't vouch for** (`unchecked-limits`, `docs/work/unchecked-limits.md`): build steps 1–3 done, last
-  commit `755b378` (the end flag in the pipe checks).
-- **First step:** plan step 4 on Sonnet, the docs: build the site, read every example output, lengthen any example's
-  utility that is end-flagged by mistake. Then step 5 (Opus) closes out, including the 🟡 in "Notes from the build".
+- **What a result can't vouch for** (`unchecked-limits`, `docs/work/unchecked-limits.md`): build steps 1–4 done (the
+  docs last).
+- **First step:** plan step 5 on Opus, the close-out, including the 🟡 in "Notes from the build" (an end whose search
+  was cut short with nothing found).
 
 ## Open
 - **Decided, not built:** a warning on a result where no validity range was checked (SPEC §5.2); each input's unit and how it was given in the summary (SPEC §6); the flag for an asset that ends where the trough is still significant, with a provisional 3 m margin (SPEC §8.3, TODO #15).

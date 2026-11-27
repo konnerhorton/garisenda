@@ -43,6 +43,8 @@ Where the joints are along the pipe isn't known, so every position is treated as
 
 A joint's rotation needs a neighbor one pipe length either side, and its opening the midpoints half a length either side. So there's no rotation within L of an end and no opening within L/2. Those stations are NaN, a gap in the lines, under the same *within* flag as the barrel's discrete values. A pipe shorter than 2L has no position for a rotation, and one shorter than L none for an opening. That check is then reported as not determined: its value is NaN and `passes` is NA, never a pass.
 
+The pipe has to run past the trough's peaks too, as a continuous pipe does ([Continuous pipes](continuous-pipes.md#the-ends)): a check whose pipe ends short of a critical point of the trough, or less than 3 m inside one, is *marginal* at that end, its joints there included, and the reason says how far to extend it. `passes` isn't changed by it.
+
 ## Pipe lengths
 
 The pipe length is a table, keyed by pipe type and outside diameter:

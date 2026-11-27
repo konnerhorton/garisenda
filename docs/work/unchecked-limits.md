@@ -319,3 +319,8 @@ Found while planning, which correct the spec:
   (±40 m to ±90 m) were lengthened; the sweep's hand-table rows expect `marginal` for k = 0.5.
 - **A pre-existing overflow** (`1 / curvature` on a subnormal curvature, in `_continuous_pipe.py`), found by
   hypothesis during the build, is fixed in its own commit.
+- **Step 4, the example outputs:** two utilities were end-flagged. The sweep's sewer (−20 m to 20 m over i = 10 m, AC
+  8's geometry) was flagged by mistake and is lengthened to ±25 m. The below-the-surface sewer beside the bore (5 m to
+  25 m, depth 18.5 m) is flagged at its first vertex by a critical point 0.525 m beyond it, between it and the bore, so
+  it can't be lengthened; the page says so. The getting-started bullet on unchecked ranges moved out of the
+  assumptions list, since it is no longer an assumption.

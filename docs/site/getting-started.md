@@ -27,7 +27,7 @@ The trough gives settlement only. Its horizontal movement needs an assumption of
 The volume loss, k and the horizontal movement method are **design judgments**, so they have no defaults: leave one out and garisenda says what it depends on and how to set it. A volume loss must be a quantity (`1.0 * u.percent`), because 0.5 could mean 0.5 % or 50 %.
 
 !!! warning "The trough's sources aren't verified yet"
-    The method is cited to Peck (1969) for the Gaussian form and to O'Reilly & New (1982) for the trough width, the volume relation and horizontal movement, but the citations haven't yet been checked against the sources themselves. Until they are, no validity range is checked for k, volume loss or cover, and the result says so in its assumptions. Treat results as trials of the library, not as design values.
+    The method is cited to Peck (1969) for the Gaussian form and to O'Reilly & New (1982) for the trough width, the volume relation and horizontal movement, but the citations haven't yet been checked against the sources themselves. Until they are, no validity range is checked for k, volume loss or cover, and the result says so in its warnings: a *within* flag on every station names the three, with the values used. Treat results as trials of the library, not as design values.
 
 ## The utility
 
@@ -53,6 +53,8 @@ The volume loss, k and the horizontal movement method are **design judgments**, 
 - every `spacing` along it, from its start; the spacing is a judgment too;
 - the trough's critical points, where settlement, strain or curvature peak or change sign, so no peak is missed whatever the spacing.
 
+The water main's ends are where you stopped the assessment, not where the pipe stops, so it has to run past the trough's critical points: garisenda doesn't evaluate the trough beyond an end. If a critical point lies beyond an end, or less than 3 m inside it, that end is flagged *marginal*, its stations within 3 m of the end are shaded in the profile, and the reason says how far to extend it. The 3 m is provisional. Here, with i = 10 m, the outermost critical points are √3 i ≈ 17.3 m either side of the axis, so the water main, from −25 m to 30 m, is clear of them. A utility crossing at an angle has to run farther: its lateral curvature peaks at about 2.33 i from the axis. A building's wall isn't flagged, because its ends are the building's.
+
 The text above is the result's summary, its `repr()`; the full table is `result.values` (or `result.to_frame()`), with units in `result.values.attrs["units"]`.
 
 Every result has the same parts:
@@ -75,10 +77,11 @@ Each result lists its assumptions in `result.assumptions`. For this one:
 - **Gaussian trough:** settlement follows the normal curve above.
 - **Ground moves toward the tunnel axis,** which sets horizontal movement from settlement.
 - **The surface trough is applied at each point's plan position, whatever its depth.** Below the surface the trough is narrower, so a buried utility's settlement and curvature are underestimated. Every station below the surface is flagged *outside*, and the figures mark it. [Below the surface](guides/below-the-surface.md) gives the trough at depth.
-- **No validity range is checked** for k, volume loss or cover, because the sources are unverified (above).
 - **Idealized straight tunnel:** no ends, shafts, curves or junctions.
 - **Perpendicular:** a utility built from station and offset crosses square to the tunnel, whatever its real angle.
 - **Greenfield:** the utility follows the ground. Its stiffness and its interaction with the soil are ignored. Whether the pipe can take the movement is a separate check: `gs.check_continuous_pipe` or `gs.check_jointed_pipe` (see [Continuous pipes](guides/continuous-pipes.md) and [Jointed pipes](guides/jointed-pipes.md)).
+
+That no validity range is checked for k, volume loss or cover, because the sources are unverified (above), isn't among the assumptions: it's in the warnings, the *within* flag in the summary above, so the figures' footers print it too.
 
 ## The figures
 
