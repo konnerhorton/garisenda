@@ -26,6 +26,7 @@ Each panel's sign convention is above it on the right. The figure draws the resu
 - **Governing values** (`result.governing()`): the largest settlement, tension, compression, hogging and sagging, each a point with its value.
 - **Critical stations**: red ticks along the bottom of each panel, where the trough's quantities peak or change sign.
 - **Flags**: stations that aren't *within* the method's range are shaded, pink for *outside* and amber for *marginal*, and each flag's reason is printed under the figure with its range of distance. A utility below the ground surface, for one, is shaded over its length. Nothing flagged is left unmarked.
+- **Not given**: a panel whose quantity isn't given, such as horizontal movement from a trough made with `horizontal_movement=None`, draws no line for it and says "Not given" with the source; one derived from it, such as axial strain, says "Not determined". The other panels draw as usual.
 
 ## A continuous-pipe check
 

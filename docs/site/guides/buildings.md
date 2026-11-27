@@ -86,6 +86,10 @@ The staged method states no range of validity of its own. The one limit found is
 
 A wall wholly beyond the cut-off has no zone. It is flagged *within* with the reason, Stage 1 still covers it, and `damage_category` isn't determined: its value is NaN and `passes` NA, never a pass.
 
+## Without horizontal movement
+
+With a trough made with `horizontal_movement=None`, the movement along the wall isn't given, so ε_h isn't either. Stage 1, the zones, Δ, Δ/L and the beam's bending and diagonal strains are as with a method, but each zone's horizontal, total and tensile strains are NaN, with no `governed_by` or category, and every zone check and `damage_category` is NaN with `passes` NA. Taking ε_h as zero instead would understate the damage wherever the ground is in tension, as it usually is in hogging zones, where it adds to the bending. See [Below the surface](below-the-surface.md#without-horizontal-movement).
+
 ## Sweeps
 
 A sweep of a function that returns a building check has each check in its row, as for a pipe, and `damage_category_category`, the governing category, for each run. In the example, the wall reaches category 1 at a volume loss of 3 %. See [Sweeps](sweep.md).
