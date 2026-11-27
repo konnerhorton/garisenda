@@ -17,7 +17,13 @@ from garisenda.sources._horizontal_movement import (
     read_horizontal_movement,
     without_horizontal,
 )
-from garisenda.sources._movement import Flag, MethodRecord, Movement
+from garisenda.sources._movement import (
+    Flag,
+    MethodRecord,
+    Movement,
+    cover_phrases,
+    unchecked_range_flag,
+)
 from garisenda.sources._section import SectionDerivatives, section_tensors
 from garisenda.sources._segment import (
     check_outside_bore,
@@ -69,7 +75,6 @@ ASSUMPTIONS = (
     "per unit length at the surface and theta V_L A below it, theta the width "
     "method's (1 for Mair et al. (1993)'s).",
     "Points below the tunnel crown get the trough at the crown, flagged.",
-    "No validity range is checked for volume loss: the sources aren't verified yet.",
 )
 
 HORIZONTAL_HOW = (
@@ -583,6 +588,15 @@ class TransverseTrough:
                 Flag("outside", reason, limit, every)
                 for reason, limit in width.range_flags
             )
+        flags += (
+            unchecked_range_flag(
+                (
+                    *cover_phrases(self.volume_loss, z0, self.tunnel.diameter),
+                    *width.unchecked,
+                ),
+                len(o),
+            ),
+        )
         movement = Movement(
             *section_tensors(derivatives, self.tunnel.normal),
             verdict,

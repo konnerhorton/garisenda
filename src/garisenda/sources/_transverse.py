@@ -21,6 +21,8 @@ from garisenda.sources._movement import (
     Flag,
     MethodRecord,
     Movement,
+    cover_phrases,
+    unchecked_range_flag,
 )
 from garisenda.sources._segment import (
     check_outside_bore,
@@ -53,8 +55,6 @@ ASSUMPTIONS = (
     "The settlement trough is Gaussian.",
     "The surface trough is applied at each point's plan position, whatever its "
     "depth; points below the surface are flagged.",
-    "No validity range is checked for k, volume loss or cover: the sources "
-    "aren't verified yet.",
 )
 
 BELOW_SURFACE = (
@@ -153,7 +153,8 @@ def transverse_surface_trough(
     Validity: points at the ground surface (depth within 1 mm) are ``"within"``;
     points below it are ``"outside"``, because the trough at depth is narrower.
     No range is checked for k, volume loss or cover, because the sources aren't
-    verified yet; the assumptions say so.
+    verified yet: every point carries a ``"within"`` flag that names them with
+    the values used.
 
     Source: 🔬 Peck (1969) for the Gaussian form; O'Reilly & New (1982) for the
     trough width, the volume relation and horizontal movement (the method's).
@@ -453,6 +454,15 @@ class TransverseSurfaceTrough:
                     tuple(np.flatnonzero(deep).tolist()),
                 ),
             )
+        flags += (
+            unchecked_range_flag(
+                (
+                    f"k = {self.trough_width_parameter:.3g}",
+                    *cover_phrases(self.volume_loss, z0, self.tunnel.diameter),
+                ),
+                len(o),
+            ),
+        )
         movement = Movement(
             displacement,
             gradient,

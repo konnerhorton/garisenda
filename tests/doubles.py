@@ -34,6 +34,7 @@ def linear_width_double(k):
         resolve=lambda axis_depth, diameter: (0.0, k),
         depth_volume_ratio=1.0,
         range_flags=(),
+        unchecked=(),
         crown_limit_by_garisenda=True,
         constant_volume_assumptions=(),
         inputs=(k_record,),
@@ -236,3 +237,15 @@ def assert_drawn_as_with_the_method(without, method, missing):
             np.testing.assert_allclose(
                 y, other_y[nearest], rtol=1e-12, atol=1e-15, err_msg=gid
             )
+
+
+def is_unchecked_range(flag):
+    """Whether a flag is a source's flag for its unchecked validity ranges."""
+    return flag.verdict == "within" and flag.reason.startswith(
+        "No validity range is checked for "
+    )
+
+
+def without_unchecked_range(flags):
+    """The flags other than the sources' flags for unchecked validity ranges."""
+    return tuple(flag for flag in flags if not is_unchecked_range(flag))

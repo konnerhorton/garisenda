@@ -197,7 +197,8 @@ def test_a_run_through_the_bore_is_recorded():
     assert np.isnan(table["largest_settlement"].iloc[1])
     assert table["utility.depth"].tolist() == [0.0, 20.0, 2.7]
     assert table["validity"].iloc[2] == "outside"
-    assert table["warnings"].iloc[2] == 1
+    # Below the surface, and the trough's unchecked ranges.
+    assert table["warnings"].iloc[2] == 2
 
 
 def test_every_run_raising_raises_the_first_error():

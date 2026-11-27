@@ -14,6 +14,7 @@ from doubles import (
     linear_width_double,
     surface_trough,
     trough_at_depth,
+    without_unchecked_range,
 )
 
 import garisenda as gs
@@ -304,8 +305,8 @@ def test_case_c_buried_is_outside_with_surface_values(reference, elevation):
     np.testing.assert_allclose(values["depth"], 2.7, rtol=1e-12)
     assert set(values["verdict"]) == {"outside"}
     assert result.validity == "outside"
-    assert len(result.warnings) == 1
-    assert result.warnings[0].points == tuple(range(len(values)))
+    (below,) = without_unchecked_range(result.warnings)
+    assert below.points == tuple(range(len(values)))
     surface = case_a().values
     for column in ["distance", *MOVEMENT_COLUMNS]:
         np.testing.assert_allclose(values[column], surface[column], rtol=1e-12)
@@ -341,7 +342,7 @@ def test_result_parts():
     assert inputs["utility.station"].kind == "geometry"
     assert inputs["station_merge_tolerance"].kind == "constant or setting"
     assert result.validity == "within"
-    assert result.warnings == ()
+    assert without_unchecked_range(result.warnings) == ()
 
 
 # AC 10: views on a real profile

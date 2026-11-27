@@ -90,14 +90,21 @@ def test_case_c_shaded_with_the_reason_under_the_figure(case_c):
         assert shade.get_x() == pytest.approx(0.0)
         assert shade.get_x() + shade.get_width() == pytest.approx(40.0)
     (note,) = [text for text in axs[-1].texts if text.get_gid() == "flags"]
-    reason = case_c.warnings[0].reason
-    assert note.get_text() == f"Outside (11 stations, 0 to 40 m): {reason}"
+    below, unchecked = case_c.warnings
+    assert note.get_text() == (
+        f"Outside (11 stations, 0 to 40 m): {below.reason}\n"
+        f"Within (11 stations, 0 to 40 m): {unchecked.reason}"
+    )
 
 
 def test_case_a_is_not_shaded(case_a):
     _, axs = gs.plot.profile(case_a)
     assert not [patch for ax in axs for patch in ax.patches if patch.get_gid()]
-    assert not [text for text in axs[-1].texts if text.get_gid() == "flags"]
+    # The only note is the trough's unchecked ranges, which isn't shaded.
+    (note,) = [text for text in axs[-1].texts if text.get_gid() == "flags"]
+    assert note.get_text().startswith(
+        "Within (11 stations, 0 to 40 m): No validity range is checked for "
+    )
 
 
 def test_offset_axis_only_for_a_built_utility(case_a, case_d):
@@ -193,9 +200,9 @@ def test_flag_notes_name_their_source(twins_below_the_surface):
     _, axs = gs.plot.profile(twins)
     (note,) = [text for text in axs[-1].texts if text.get_gid() == "flags"]
     lines = note.get_text().splitlines()
-    assert len(lines) == 2
+    assert len(lines) == 4
     for text, flag in zip(lines, twins.warnings, strict=True):
-        assert text.startswith("Outside (")
+        assert text.startswith(f"{flag.verdict.capitalize()} (")
         assert text.endswith(f": {flag.source}: {flag.reason}")
 
 
@@ -325,7 +332,9 @@ def test_a_limit_of_none_draws_no_line(make_check, limit, panels, note):
 def test_a_check_shows_the_ends_flag(checked):
     _, axs = gs.plot.profile(checked)
     (note,) = [text for text in axs[-1].texts if text.get_gid() == "flags"]
-    assert note.get_text().startswith("Within (2 stations, 0 to 80 m)")
+    unchecked, ends = note.get_text().splitlines()
+    assert unchecked.startswith("Within (83 stations, 0 to 80 m): No validity range")
+    assert ends.startswith("Within (2 stations, 0 to 80 m)")
 
 
 def test_a_check_needs_six_axes(checked):

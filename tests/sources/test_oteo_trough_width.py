@@ -11,7 +11,12 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from doubles import building_check, continuous_check, jointed_check
+from doubles import (
+    building_check,
+    continuous_check,
+    jointed_check,
+    without_unchecked_range,
+)
 
 import garisenda as gs
 
@@ -497,7 +502,7 @@ def test_below_the_crown(make):
     assert np.all(movement.hessian[0, :, :, 2] == 0)
     for axis in (1, 2, 3):
         assert np.all(np.take(movement.third_derivative[0], 2, axis=axis) == 0)
-    (flag,) = movement.flags
+    (flag,) = without_unchecked_range(movement.flags)
     assert flag.verdict == "outside"
     assert flag.points == (0,)
     assert "(Bracegirdle et al. 1996, p. 660; applied to the width method" in (
@@ -523,7 +528,7 @@ POINTS = ([0.0, 5.0, 10.0], [0.0, 10.0, 16.0])
 def test_within_the_ranges(width, verdict):
     movement = at(trough(width), *POINTS)
     assert list(movement.verdict) == [verdict] * 3
-    assert movement.flags == ()
+    assert without_unchecked_range(movement.flags) == ()
 
 
 @pytest.mark.parametrize(
@@ -565,7 +570,7 @@ def test_within_the_ranges(width, verdict):
 def test_outside_the_ranges_every_point_is_flagged(width, name, value, limit):
     movement = at(trough(width), *POINTS)
     assert list(movement.verdict) == ["outside"] * 3
-    (flag,) = movement.flags
+    (flag,) = without_unchecked_range(movement.flags)
     assert flag.verdict == "outside"
     assert flag.points == (0, 1, 2)
     assert flag.reason.startswith(f"{name} = {value} is outside the range")
@@ -576,22 +581,45 @@ def test_outside_the_ranges_every_point_is_flagged(width, name, value, limit):
 def test_both_out_of_range_and_below_the_crown_are_each_flagged():
     movement = at(trough(oteo_sagaseta(eta=0.5, theta=0.5)), [5.0, 5.0], [10.0, 19.0])
     assert list(movement.verdict) == ["outside", "outside"]
-    crown, eta, theta = movement.flags
+    crown, eta, theta = without_unchecked_range(movement.flags)
     assert crown.points == (1,)
     assert eta.reason.startswith("ground_parameter")
     assert theta.reason.startswith("depth_volume_ratio")
     assert eta.points == theta.points == (0, 1)
 
 
-def test_no_range_is_checked_for_k():
-    source = trough(oteo(k=0.4))
-    assert any(
-        text.startswith("No validity range is checked for k")
-        for text in source.assumptions
+def test_k_is_flagged_unchecked_with_oteo_s_value_and_page():
+    movement = at(trough(oteo(k=0.35)), [0.0, 5.0], [0.0, 10.0])
+    (flag,) = movement.flags
+    assert flag.verdict == "within"
+    assert flag.points == (0, 1)
+    assert flag.reason == (
+        "No validity range is checked for volume loss 1 %, z0/D = 3.33 or "
+        "k = 0.35, which Oteo et al. (2003) give as of the order of 0.5-0.6 "
+        "from Madrid measurements (p. 59), not as a range: the sources that "
+        "would set them aren't verified yet."
     )
-    assert not any(
-        "checked for k" in text for text in trough(oteo_sagaseta()).assumptions
+    assert not any("checked for k" in text for text in trough(oteo()).assumptions)
+
+
+def test_oteo_sagaseta_flags_volume_loss_and_cover_unchecked():
+    movement = at(trough(oteo_sagaseta()), [0.0], [10.0])
+    (flag,) = movement.flags
+    assert flag.reason.startswith(
+        "No validity range is checked for volume loss 1 % or z0/D = 3.33: "
     )
+
+
+@pytest.mark.parametrize(
+    "width", [oteo(theta=0.7), oteo_sagaseta(eta=2.0)], ids=["theta", "eta"]
+)
+def test_out_of_range_beside_the_unchecked_flag(width):
+    movement = at(trough(width), *POINTS)
+    out_of_range, unchecked = movement.flags
+    assert out_of_range.verdict == "outside"
+    assert unchecked.verdict == "within"
+    assert unchecked.reason.startswith("No validity range is checked for ")
+    assert list(movement.verdict) == ["outside"] * 3
 
 
 @pytest.mark.parametrize("make", [oteo, oteo_sagaseta])
@@ -749,7 +777,7 @@ def test_the_checks_work(name, geometry, make):
     # A foundation 10 m down is outside the building method's own range
     # (z_f/z0 < 0.2), flagged by the check, not the trough.
     if name == "building":
-        (flag,) = result.warnings
+        (flag,) = without_unchecked_range(result.warnings)
         assert flag.limit.startswith("z_f/z0 < 0.2")
     else:
         assert result.validity == "within"

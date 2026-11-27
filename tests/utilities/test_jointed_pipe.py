@@ -5,7 +5,13 @@ import math
 import numpy as np
 import pandas as pd
 import pytest
-from doubles import golden_line, jointed_check, linear_width_double, trough_at_depth
+from doubles import (
+    golden_line,
+    jointed_check,
+    linear_width_double,
+    trough_at_depth,
+    without_unchecked_range,
+)
 
 import garisenda as gs
 
@@ -667,7 +673,11 @@ def test_no_joint_within_reach_of_an_end(case_ja):
     half = (distance < 2.0 - 1e-6) | (distance > 80.0 - 2.0 + 1e-6)
     assert values["joint_opening"][half].isna().all()
     assert values["joint_opening"][~half].notna().all()
-    (flag,) = [flag for flag in case_ja.warnings if flag.verdict == "within"]
+    (flag,) = [
+        flag
+        for flag in without_unchecked_range(case_ja.warnings)
+        if flag.verdict == "within"
+    ]
     assert "no joint rotation within L = 4 m" in flag.reason
     assert "no joint opening within L/2 = 2 m" in flag.reason
     assert set(flag.points) == set(np.flatnonzero(near | half))
@@ -686,7 +696,11 @@ def test_a_pipe_shorter_than_2l_has_no_rotation():
     assert rotation["passes"] is pd.NA
     pullout = check_row(result, "joint_pullout")
     assert pullout["passes"] is not pd.NA
-    (flag,) = [flag for flag in result.warnings if flag.verdict == "within"]
+    (flag,) = [
+        flag
+        for flag in without_unchecked_range(result.warnings)
+        if flag.verdict == "within"
+    ]
     assert "shorter than 2L = 8 m" in flag.reason
     assert "joint_rotation: not determined" in repr(result)
 
@@ -702,7 +716,11 @@ def test_a_pipe_shorter_than_l_has_no_joint():
         row = check_row(result, name)
         assert math.isnan(row["value"])
         assert row["passes"] is pd.NA
-    (flag,) = [flag for flag in result.warnings if flag.verdict == "within"]
+    (flag,) = [
+        flag
+        for flag in without_unchecked_range(result.warnings)
+        if flag.verdict == "within"
+    ]
     assert "shorter than L" in flag.reason
 
 

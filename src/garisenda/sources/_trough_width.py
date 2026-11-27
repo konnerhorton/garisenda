@@ -54,6 +54,10 @@ class TroughWidth:
     range_flags : tuple of (str, str)
         One (reason, limit) pair for each of the method's inputs outside its
         range, which the trough flags ``"outside"`` at every point.
+    unchecked : tuple of str
+        One phrase per input of the method for which no range is checked,
+        with the value used, which the trough names in its ``"within"`` flag
+        for unchecked ranges beside volume loss and cover.
     crown_limit_by_garisenda : bool
         Whether the crown limit is applied to this method by garisenda rather
         than stated by its source; it changes the wording of the trough's flag.
@@ -77,6 +81,7 @@ class TroughWidth:
     resolve: Callable[[float, float], tuple[float, float]]
     depth_volume_ratio: float
     range_flags: tuple[tuple[str, str], ...]
+    unchecked: tuple[str, ...]
     crown_limit_by_garisenda: bool
     constant_volume_assumptions: tuple[str, ...]
     inputs: tuple[InputRecord, ...]
@@ -171,6 +176,7 @@ def mair_trough_width() -> TroughWidth:
         resolve=_mair_coefficients,
         depth_volume_ratio=1.0,
         range_flags=(),
+        unchecked=(),
         crown_limit_by_garisenda=False,
         constant_volume_assumptions=(),
         inputs=(),
@@ -237,10 +243,11 @@ OTEO_CONSTANT_VOLUME_ASSUMPTIONS = (
     "on the centerline may underestimate horizontal movement near the edge of "
     "the trough (Mair & Taylor 1997, p. 2362).",
 )
-OTEO_K_ASSUMPTIONS = (
-    "No validity range is checked for k: Oteo et al. (2003) give alpha of the "
-    "order of 0.5-0.6 from Madrid measurements (p. 59), not a stated range.",
+OTEO_K_UNCHECKED = (
+    "k = {k:.3g}, which Oteo et al. (2003) give as of the order of 0.5-0.6 "
+    "from Madrid measurements (p. 59), not as a range"
 )
+"""How the unchecked-range flag names k for `oteo_trough_width`."""
 OTEO_SAGASETA_ASSUMPTIONS = (
     "Sagaseta & Oteo (1974)'s surface width is for homogeneous ground without "
     "considerable influence of the fill (H_p <= 1-1.5 D; Oteo et al. 2003, "
@@ -339,7 +346,8 @@ def oteo_trough_width(
     trough_width_parameter : float
         k, dimensionless: Oteo et al. (2003)'s alpha in i = alpha H, of the
         order of 0.5-0.6 from Madrid measurements (p. 59). A design judgment
-        with no default. Must be positive and finite. No range is checked.
+        with no default. Must be positive and finite. No range is checked:
+        the trough's flag for unchecked ranges names it.
     depth_volume_ratio : float
         theta, dimensionless: the trough's volume below the surface as a
         fraction of its volume at the surface, V_s,z = theta V_s,0, a
@@ -381,7 +389,9 @@ def oteo_trough_width(
     Validity: no limit in depth is stated; garisenda applies Bracegirdle et
     al. (1996, p. 660)'s crown limit, and the trough flags deeper points.
     theta outside 0.8-1.0 is flagged ``"outside"`` at every point. No range
-    is checked for k. The method was developed for Madrid's ground.
+    is checked for k: the trough flags every point ``"within"`` naming k
+    with its value and the 0.5-0.6 above. The method was developed for
+    Madrid's ground.
 
     Source: Oteo Mazo, Rodríguez Ortiz & Mendaña Saavedra (2003), Revista de
     Obras Públicas 3429, Fig. 13, p. 61 and p. 59; reprinted by Díez Rubio &
@@ -394,12 +404,13 @@ def oteo_trough_width(
         resolve=_oteo_coefficients(lambda axis_depth, diameter: k * axis_depth),
         depth_volume_ratio=theta,
         range_flags=_theta_flags(theta),
+        unchecked=(OTEO_K_UNCHECKED.format(k=k),),
         crown_limit_by_garisenda=True,
         constant_volume_assumptions=OTEO_CONSTANT_VOLUME_ASSUMPTIONS,
         inputs=(k_record, theta_record),
         equations=OTEO_EQUATIONS,
         source=OTEO_SOURCE,
-        assumptions=(*OTEO_ASSUMPTIONS, *OTEO_K_ASSUMPTIONS),
+        assumptions=OTEO_ASSUMPTIONS,
     )
 
 
@@ -485,6 +496,7 @@ def oteo_sagaseta_trough_width(
             ),
             *_theta_flags(theta),
         ),
+        unchecked=(),
         crown_limit_by_garisenda=True,
         constant_volume_assumptions=OTEO_CONSTANT_VOLUME_ASSUMPTIONS,
         inputs=(eta_record, theta_record),
