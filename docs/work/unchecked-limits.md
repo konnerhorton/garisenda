@@ -107,9 +107,9 @@ All seven proposals agreed by the user.
      c + margin. The limit: every critical distance at least 3 m inside the utility's ends (provisional).
 
   The margin and the search's 3 trough widths are recorded as inputs of kind "constant or setting", as
-  `station_merge_tolerance` is, on a utility's profile only. A check carries its profile's flags and validity, so
-  `check_continuous_pipe`, `check_jointed_pipe` and `gs.sweep`'s `validity` and `warnings` columns pick it up with no
-  code of their own. A building's profile is unchanged.
+  `station_merge_tolerance` is, on a utility's profile only. `check_continuous_pipe` and `check_jointed_pipe`
+  recompute their rows, so they find the end flags again at their own rows (plan step 3); `gs.sweep`'s `validity` and
+  `warnings` columns pick them up from the check. A building's profile is unchanged.
 
 ### Decisions (spec, 2026-11-27)
 1. 🟡 **The search stops at 3 trough widths of any axis.** Rule (a) needs a line to search, and a root-finding source

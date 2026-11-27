@@ -8,9 +8,12 @@ import pandas as pd
 import pytest
 from doubles import (
     continuous_check,
+    end_flags,
     golden_line,
     linear_width_double,
+    surface_trough_with_width,
     trough_at_depth,
+    utility_across,
 )
 
 import garisenda as gs
@@ -930,3 +933,42 @@ def test_peaks_without_horizontal_movement_are_the_given_ones(ends):
     reference = method.values.loc[method.values["critical"], "distance"].to_numpy()
     for distance in critical:
         assert np.isclose(reference, distance, rtol=0, atol=1e-9).any(), distance
+
+
+# unchecked-limits AC 13: the checks carry the end flags.
+
+
+def short_pipe_profile():
+    """A utility from offset -3 m to 3 m over i = 9 m: both ends flagged."""
+    return gs.movement_profile(
+        utility_across(-3.0, 3.0), surface_trough_with_width(9), spacing=1.0
+    )
+
+
+def test_a_short_pipe_check_is_marginal_with_both_end_flags(monkeypatch):
+    profile = short_pipe_profile()
+    result = continuous_check(profile)
+    assert result.validity == "marginal"
+    flags = end_flags(result.warnings)
+    assert [flag.reason for flag in flags] == [
+        flag.reason for flag in end_flags(profile.warnings)
+    ]
+    distance = result.values["distance"].to_numpy()
+    first, last = flags
+    assert first.points == tuple(np.flatnonzero(distance <= 3.0).tolist())
+    assert last.points == tuple(np.flatnonzero(distance >= 3.0).tolist())
+    assert set(result.values["verdict"]) == {"marginal"}
+    # passes is as it would be without the end flags.
+    monkeypatch.setattr(
+        "garisenda.utilities._continuous_pipe.end_flags", lambda *arguments: ()
+    )
+    without = continuous_check(profile)
+    assert without.validity == "within"
+    pd.testing.assert_frame_equal(result.checks, without.checks)
+
+
+def test_a_long_pipe_check_has_no_end_flag():
+    profile = gs.movement_profile(
+        utility_across(-25.0, 30.0), surface_trough_with_width(10), spacing=1.0
+    )
+    assert end_flags(continuous_check(profile).warnings) == ()

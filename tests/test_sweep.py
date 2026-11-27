@@ -4,7 +4,14 @@ from dataclasses import dataclass, replace
 import numpy as np
 import pandas as pd
 import pytest
-from doubles import continuous_check, golden_line, golden_tunnel, linear_width_double
+from doubles import (
+    continuous_check,
+    end_flags,
+    golden_line,
+    golden_tunnel,
+    linear_width_double,
+    utility_across,
+)
 
 import garisenda as gs
 from garisenda._inputs import record_method
@@ -839,3 +846,26 @@ def test_a_sweep_without_horizontal_movement():
     direct = run(1 * u.percent)
     assert any(f.reason.startswith("Not determined") for f in direct.warnings)
     assert (table["warnings"] == len(direct.warnings)).all()
+
+
+# unchecked-limits AC 13: a swept check carries the end flags.
+
+
+def short_pipe(volume_loss=1 * u.percent):
+    """A pipe from offset -3 m to 3 m over i = 9 m, checked: both ends flagged."""
+    source = gs.sources.transverse_surface_trough(
+        golden_tunnel(axis_depth=18.0),
+        volume_loss=volume_loss,
+        trough_width_parameter=0.5,
+        horizontal_movement=gs.sources.toward_axis(),
+    )
+    profile = gs.movement_profile(utility_across(-3.0, 3.0), source, spacing=1.0)
+    return continuous_check(profile)
+
+
+def test_a_swept_short_pipe_is_marginal_and_counts_the_flags():
+    table = gs.sweep(short_pipe, vary={"volume_loss": [1, 2] * u.percent})
+    direct = short_pipe()
+    assert table["validity"].tolist() == ["marginal", "marginal"]
+    assert table["warnings"].tolist() == [len(direct.warnings)] * 2
+    assert len(end_flags(direct.warnings)) == 2

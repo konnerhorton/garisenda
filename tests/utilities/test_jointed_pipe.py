@@ -6,10 +6,13 @@ import numpy as np
 import pandas as pd
 import pytest
 from doubles import (
+    end_flags,
     golden_line,
     jointed_check,
     linear_width_double,
+    surface_trough_with_width,
     trough_at_depth,
+    utility_across,
     without_unchecked_range,
 )
 
@@ -904,3 +907,31 @@ def test_worst_joints_without_horizontal_movement_are_the_given_ones(ends):
     reference = method.values.loc[method.values["critical"], "distance"].to_numpy()
     for distance in critical:
         assert np.isclose(reference, distance, rtol=0, atol=1e-9).any(), distance
+
+
+# unchecked-limits AC 13: the checks carry the end flags.
+
+
+def test_a_short_jointed_pipe_is_marginal_with_both_end_flags(monkeypatch):
+    profile = gs.movement_profile(
+        utility_across(-6.0, 6.0), surface_trough_with_width(9), spacing=1.0
+    )
+    result = jointed_check(profile)
+    assert result.validity == "marginal"
+    first, last = end_flags(result.warnings)
+    distance = result.values["distance"].to_numpy()
+    assert first.points == tuple(np.flatnonzero(distance <= 3.0).tolist())
+    assert last.points == tuple(np.flatnonzero(distance >= 9.0).tolist())
+    # The joint rows' verdicts follow the flags.
+    verdict = result.values["verdict"].to_numpy()
+    flagged = set(first.points) | set(last.points)
+    assert {verdict[row] for row in flagged} == {"marginal"}
+    assert {verdict[row] for row in range(len(verdict)) if row not in flagged} == {
+        "within"
+    }
+    joints = result.values["joint_rotation"].notna().to_numpy()
+    assert joints.any()
+    monkeypatch.setattr(
+        "garisenda.utilities._continuous_pipe.end_flags", lambda *arguments: ()
+    )
+    pd.testing.assert_frame_equal(result.checks, jointed_check(profile).checks)

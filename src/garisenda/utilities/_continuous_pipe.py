@@ -21,6 +21,7 @@ from garisenda._checks import (
 )
 from garisenda._inputs import judgments, preset_caveats, record
 from garisenda._result import Result, checks_frame
+from garisenda.profile._ends import end_flags, search_ends, with_end_flags
 from garisenda.profile._movement_profile import (
     MERGE_TOLERANCE,
     profile_rows,
@@ -316,7 +317,15 @@ def check_continuous_pipe(
         extremes, within 1e-9, go to the smallest distance. The method,
         assumptions and inputs are the profile's with this check's added;
         validity and warnings are the recomputed profile's, plus a
-        ``"within"`` flag naming the rows with no discrete value and why.
+        ``"within"`` flag naming the rows with no discrete value and why
+        (the ends flag: it is about the discrete values, not the trough).
+
+        As on the profile, an end of the utility with a peak of the trough
+        beyond it or less than 3 m inside it is flagged ``"marginal"`` at the
+        rows within 3 m of it, and the result is ``"marginal"``: the largest
+        strains may lie past that end, so a check that passes may not pass on
+        a longer pipe. ``passes`` isn't changed by it. The flag says how far
+        to extend the utility.
 
         Where the source gives no horizontal movement (a trough made with
         ``horizontal_movement=None``), the profile columns that depend on it
@@ -418,10 +427,11 @@ def barrel(
     """Return the barrel's values, flags, validity and six checks at `interval`.
 
     The rows are the profile's stations, the peaks `_peaks` finds and
-    `extra_peaks`, all marked critical. `ends_reason` is added to the ends
-    flag's reason. `extra_needs` names the caller's own checks and the
-    columns they need, so the flag naming undetermined checks covers them
-    too.
+    `extra_peaks`, all marked critical. The profile's end flags (an end short
+    of the trough's peaks) are found again at these rows and follow the
+    source's flags. `ends_reason` is added to the ends flag's reason.
+    `extra_needs` names the caller's own checks and the columns they need,
+    so the flag naming undetermined checks covers them too.
     """
     radius = utility.diameter / 2
     peaks = _peaks(utility, source, radius)
@@ -433,11 +443,18 @@ def barrel(
         peaks,
     )
     values, flags, validity = profile_rows(utility, source, distance, is_critical)
+    # The profile's end flags, at this check's rows: searched again, since a
+    # flag can't say which end it is when both cover every row.
+    start, end = (np.asarray(vertex, dtype=np.float64) for vertex in utility.vertices)
+    short_ends = end_flags(
+        search_ends(utility, source), float(np.linalg.norm(end - start)), distance
+    )
+    values = with_end_flags(values, short_ends)
     values = _with_strains(values, radius)
     values = _with_discrete(values, utility, source, interval, radius)
     ends = _ends_flag(values, interval, ends_reason)
     checks = _checks(values, limits)
-    added = [ends]
+    added = [*short_ends, ends]
     undetermined = undetermined_flag(values, NEEDS | (extra_needs or {}))
     if undetermined is not None:
         added.append(undetermined)
