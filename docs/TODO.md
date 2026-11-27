@@ -82,6 +82,16 @@ From a whole-package review at `dc59a48` for whether an AI agent can use garisen
 - **What happens:** a utility from −3 m to +3 m over a trough with i = 9 m returns `within` with no warnings; `axial_tension` is `none` with `passes=True`, though the tension peak (about ±√3 i ≈ ±15.6 m) is beyond the pipe's ends. A truncated pipe passes, and nothing says its extent was too short.
 - The provisional 3 m margin and how it's read are in SPEC §8.3 (🟡).
 - **Open:** whether it applies to the profile or only to the checks. Needs its own unit.
+- **Still open at the 2026-11-27 review:** reproduced, and on the polyline route too: `Utility(vertices=[(-40, 0, 2), (40, 0, 2)] * u.ft, ...)` over `transverse_trough` with Mair's width (i ≈ 9 m) reports its largest tension at distance 0, the pipe's end, with no flag. STATUS lists it as decided, not built.
+- **Notes for the intent:**
+  - **Utilities only, probably.** A building wall's ends are real ends: trial C's wall ending 5 m from the axis, inside the sagging zone, is right as computed, and the building check has its own `cutoff`. A utility's ends are where the assessor stopped, and the pipe goes on. Decide whether a building is ever flagged, and say so in SPEC §8.3.
+  - **Profile or checks:** a flag on the profile reaches the checks without extra code, because a check carries its profile's flags (a check on a profile with `horizontal_movement=None` shows the profile's flag). The checks are what pass wrongly; the profile's governing values are wrong too ("tension none").
+  - **What's in place:** every source has `critical_distances(start=, end=)` (`sources/_transverse.py:314`, `_superposition.py:341`, the trough at depth and Loganathan & Poulos), which `movement_profile` calls over the segment (`profile/_movement_profile.py:197`). Every source also has `trough_extent(start=, end=, multiple=)` (`sources/_movement.py:272`), which the building cut-off uses.
+  - **Two rules to choose between:** (a) SPEC §8.3's: call `critical_distances` over the segment extended beyond each end, and flag when one falls beyond an end or within the 3 m margin inside it. (b) Flag when `trough_extent(multiple=m)` isn't inside the asset. (a) follows the peaks the checks use, with no new judgment, but a constant margin doesn't scale with i. (b) is simpler but needs an m. Either way the margin is a constant recorded on the result, as `station_merge_tolerance` is.
+  - **Which verdict:** `marginal` (the values are right for the length given, the length is the problem) or `within` plus a warning, as the discrete end gaps use. `outside` would mean the method doesn't apply, which isn't the case.
+  - **Several tunnels:** superposition's `critical_distances` already covers every trough, so the rule needs no special case. Test it on twin tunnels with the pipe ending between them.
+  - **Tests:** the −3 to +3 m case; an oblique segment (CLAUDE.md's convention); a pipe long enough not to be flagged; and the sweep's `warnings` column.
+  - **Docs:** the profile's guide section on stations, and the continuous and jointed pipe guides, should say how far a pipe has to run. Getting started's pipe (−25 m to 30 m, i = 10 m) should stay clear of the flag.
 
 ### 23. A governing utilization for a check and a sweep · You · SPEC §5.1, §5.3
 - `checks` and `gs.sweep` give no overall governing utilization or pass, so trial B took the maximum itself and bisected for the volume loss at which the pipe stops passing. A symmetric peak reports one location only (trial A).
@@ -101,6 +111,17 @@ From a whole-package review at `dc59a48` for whether an AI agent can use garisen
 ### 27. Units on every input · You and Claude · SPEC §6
 - **Decided direction:** every quantity needs an explicit unit; a plain number is refused, not read as SI. It isn't clear to a user which plain numbers count as unambiguous, so the current rule (SI where unambiguous, refused for percentages and angles) is hard to predict.
 - **Open, for a plan:** `garisenda._inputs.record()`'s `plain_number="read as SI"` path, every builder and source, the examples and most tests; whether vertex arrays (`Utility(vertices=...)`, `Building(vertices=...)`) and mappings such as `pipe_lengths` need units too; the error message that shows how to write each. Getting started says plain numbers are read as SI until then.
+- **Still open at the 2026-11-27 review:** `IdealizedTunnel(..., diameter=20, axis_depth=60)` from a project in feet, and `Utility(vertices=[(-40, 0, 2), (40, 0, 2)], diameter=0.3)`, run as meters, with `within` and no warning. `given_as` says "plain number, read as m", but neither the summary nor the warnings show it. STATUS lists SPEC §6's summary line as decided, not built; this item's direction would replace it.
+- **Notes for the intent:**
+  - **Two ways to close it, and SPEC §6 must change with either:** (a) this item's direction, refusing plain numbers, which makes the summary line moot for lengths; or (b) SPEC §6 as written, keeping plain numbers and listing them in the summary. (a) is the stronger guard. It also matches how agents work: they copy examples, and the examples already use quantities everywhere except the polyline vertices and `trough_width_parameter`.
+  - **Where it changes:** 31 calls pass `plain_number="read as SI"` (`grep -rn 'plain_number="read as SI"' src/`), plus the radius limit's default in `_checks.py:131`. Most are lengths in the tunnel, segment, utility and building builders, in `spacing`, and in the building limits. Three more need a decision:
+    - **Dimensionless judgments:** k (`sources/_transverse.py:180`, `_trough_width.py:270`), θ and η. A plain number is unambiguous for k, and the docs write `trough_width_parameter=0.5`. Refusing it would mean `0.5 * u.dimensionless` everywhere.
+    - **The radius limit** (`_checks.py:131`).
+    - **`gs.sweep`'s re-recording of varied values** (`_sweep.py:264`). A sweep over `[0.4, 0.5]` for k has to keep working.
+  - **Garisenda's own constants** (`surface_tolerance`, `station_merge_tolerance`, `critical_distance_*`) are recorded as "plain number, read as m". They aren't user inputs, so give them a `given_as` of their own ("constant"), or a user scanning for plain numbers finds false hits.
+  - **The error:** `_units.to_si`'s refusal already names the argument and shows the fix (`_EXAMPLES`). Extend it with a length example, `axis_depth=20 * gs.units.m`, and for vertex arrays `[(x, y, depth), ...] * gs.units.m`.
+  - **Order:** after #36 (below), so the unchecked-range warning is built on the final input path. Expect a mechanical change across the tests: 22 test files build tunnels from plain numbers (`reference_point=(0, 0)`, `diameter=6.0`).
+  - **Docs:** getting started's sentence on plain numbers, the Conventions page, and the continuous-pipes example's oblique pipe (plain vertices with `* u.m` on the array, which works already).
 
 ### 29. "Station" for a result's points · You · SPEC §8.5
 - A result's points along an asset are called stations (`values` rows, `at_stations`, `station_merge_tolerance`, "critical stations" in the figures), and so is distance along a tunnel. "Station" is correct for both, so this may stay; the docs now say "tunnel station" for the tunnel's and define a result's stations on the Conventions page.
@@ -129,3 +150,44 @@ From a whole-package review at `dc59a48` for whether an AI agent can use garisen
 - **Trigger:** when a user needs ε₀ from the tunnel's details rather than as a judgment.
 - **β from φ:** Loganathan (2011), a Parsons Brinckerhoff monograph, gives β = 45° + φ/2 (not in hand). β is already a required judgment, so it can be added as a named preset without changing the API; it would also confirm garisenda's reading of Fig. 4 for β ≠ 45° (the exponent 1.38x²/(H cot β + R)²).
 - **Trigger:** when the monograph is in hand.
+
+## Agent-use review (2026-11-27)
+
+From a whole-package review at `4862720` (after horizontal movement), with three trial agents working from the published docs only (one run each: a jointed main over twin tunnels, a welded main over a volume loss sweep, and a masonry terrace wall over one tunnel). Probe scripts are not kept; each item gives enough to reproduce. Still open from the first review: #15 and #27 (notes added to each), and #23. Closed since: #18's label, #19, #20, #21, #22 and #24.
+
+### 36. A warning where no validity range is checked · Claude · SPEC §5.2, TODO #2
+- **What happens:** `transverse_surface_trough` with volume loss 50 %, k = 0.01 or k = 5 gives `within` and `warnings=()`. The only trace is one assumption among 9 to 23. Trial B passed k = 0.35 to `oteo_trough_width`, whose docstring gives 0.5–0.6 for Madrid, and nothing flagged it. SPEC §5.2 decided the warning, and STATUS lists it as decided, not built.
+- **Notes for the intent:**
+  - **The pattern exists:** Loganathan & Poulos already return a `Flag("within", RANGE, RANGE_LIMIT, every point)` (`sources/_loganathan_poulos.py:549`), and the building check warns that "the staged method states no range of validity of its own". The Gaussian troughs are what's missing: `sources/_transverse.py` (k, volume loss and cover; assumption at line 56) and `sources/_transverse_trough.py` (volume loss, line 72; plus k for `oteo_trough_width`, the assumption at `_trough_width.py:241`).
+  - **Where:** each source's `evaluate()` adds the flag to every point, as the trough at depth adds `width.range_flags` (`_transverse_trough.py:579`). Superposition keeps each flag's source, so twin tunnels say which trough. Name the unchecked inputs in the reason, and in `limit` say what would set them (the sources, TODO #2).
+  - **Decide:** whether the assumption stays once the warning exists (it duplicates it), and whether a width method without a range (Mair's: no k) needs a flag at all.
+  - **A plausibility band is the other option** (`marginal` for, say, k outside 0.2–1.0 or volume loss over 5 %). SPEC §5.2 chose the warning alone until TODO #2 sets real ranges. Trial B's case is the argument for a band: a warning says only that nothing was checked.
+  - **Ripple:** the sweep's `warnings` column becomes nonzero for every Gaussian run, the figures' footers gain a line, and the docs' printed outputs (`docs/site/examples/*.txt` from `prepare_site.py`) change. Getting started's warning box says "the result says so in its assumptions", which becomes "in its warnings".
+  - **Tests:** one per source and width method, and one through `superpose`.
+
+### 37. An asset nearly parallel to the tunnel passes every check · You · SPEC §1.3, §7, TODO #10
+- **What happens:** the same pipe, 2 m deep over a 6 m tunnel at 20 m with 1 % volume loss, with a 100 µε tension limit. Square to the tunnel, its tension utilization is 1.87 and it fails. At 10° to the tunnel it is 0.006; at 0°, parallel, every utilization is NaN and `passes` is True on five checks. The result is `within` with no warning. For a parallel asset the longitudinal trough governs, and garisenda doesn't model it.
+- The continuous-pipes guide (section "A perpendicular pipe bounds an oblique one") ends its list of what the bound doesn't cover, the longitudinal trough among them, with "In those cases, give the pipe's real alignment": for the longitudinal case, that lowers the answer.
+- **Revisit SPEC §1.3's transverse-only scope. Options:** flag `marginal` or `outside` below a crossing angle (which angle is the judgment); or a warning on every result whose asset isn't square to the tunnel. Either way, correct the guide's sentence. Applies to building walls too.
+
+### 38. Result tables can be edited in place · Claude · SPEC §5.1
+- **What happens:** `Result` is a frozen dataclass, but `values`, `checks` and `zones` are live DataFrames. After `c = r.checks; c["value"] = c["value"] * 1e6`, `repr(r)` prints "axial_tension: 187.13 … against 0.0005". After `profile.values["vertical"] *= 1000`, `governing()` reports 12.06 m of settlement and `gs.plot.profile` draws it. A check built from that profile is unaffected, because it recomputes from the source. Agents convert units in place for memos.
+- **Fix:** keep the frames private and return copies (`to_frame()` already copies), or make their arrays read-only. Test that changing a returned frame changes neither the summary nor `governing()`.
+
+### 39. A sweep run that raises is easy to miss · You · SPEC §5.3
+- **What happens:** `gs.sweep` over volume losses of 0.5, 1, 150 and 2 % records the third run's `ValueError` in the `error` column, with NaN values and no Python warning. `df.filter(like="utilization").max()` then reports 0.88 as the worst case of four runs, though only three ran.
+- **Options:** warn once after the sweep with the count and the first error; or make raise-versus-record a required argument. SPEC §5.3 records errors in rows by design.
+
+### 40. Examples' judgments are copied as if they were advice · Claude · SPEC §4, §12.3
+- Trial C copied the buildings example's `trough_width_cutoff(multiple=2.5)`. The guide says garisenda chooses no multiple, but the example doesn't. Trial A noted that the only twin-tunnel example (`several-tunnels.py`) puts a buried main on the surface trough, so every station is `outside`. That is deliberate, to show flags, but it is the example an agent copies for twin tunnels.
+- **Fix:** mark each judgment in the examples as illustrative, as `continuous-pipes.py` does for its limits ("This example's own limits, for illustration"): the cut-off, `spacing`, `interval` and k. Move several-tunnels to the trough at depth, and show the flags elsewhere (the sweep example already does).
+
+### 41. Locations as offsets as well as distances · You · SPEC §5.1, §8.3
+- `checks` (`governing_distance`), `zones` (`start`, `end`) and the summary give distance along the asset only. All three trials converted to offsets by hand for their memos. Trial B read "settlement largest at 50 m" as an offset until it checked the figure, whose top axis has offsets.
+- **Option:** for an asset built from station and offset, add the offset beside each distance (`governing_offset`; zone start and end offsets), and say "distance along" in the summary.
+
+### 42. Small friction from the trials · Claude · SPEC §8.5, §9
+- `checks` calls a location `governing_distance` and `governing()` calls it `distance`. Trial B hit a `KeyError` on it.
+- `elevation_reference="invert"` raises with the three valid values. Add that an invert is inside the pipe: add the wall thickness and use `"bottom"`. Trial A had to assume a wall thickness for a 12-inch cast iron main.
+- The building profile figure: the "beyond the cut-off: not assessed" label overlaps the "settlement limit" label, and a zone's "bending" and "diagonal" labels overlap when their strains are close. Seen in trial C's figure (wall −5 m to 35 m, i ≈ 9.7 m, 2.5 i cut-off).
+- Twin tunnels with the alignment between the bores still need a dummy tunnel as the reference (#18's remaining part, trial A again).
