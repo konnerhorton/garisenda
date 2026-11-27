@@ -459,7 +459,10 @@ def test_above_the_surface_raises():
 @pytest.mark.parametrize("ratio", [0.6, 10.0])
 def test_outside_the_cases_h_over_d_is_within(ratio):
     field = source(axis_depth=ratio * D)
-    result = gs.movement_profile(utility(field, depth=0.5), field, spacing=1.0)
+    # +-90 m: at H/D = 10, i is 27.4 m, and the utility reaches past 3 i.
+    result = gs.movement_profile(
+        utility(field, depth=0.5, start=-90.0, end=90.0), field, spacing=1.0
+    )
     assert result.validity == "within"
 
 
@@ -565,7 +568,8 @@ def wall(angle):
 
 ASSETS = {
     "perpendicular at 10 m": lambda: pipe(0.0),
-    "45 degrees at 10 m": lambda: pipe(45.0),
+    # Long enough that no end stops short of a critical point (+-30 m would).
+    "45 degrees at 10 m": lambda: pipe(45.0, near=-35.0, far=35.0),
     # Beside the bore, below the crown, from 4 m off the axis outward.
     "beside the bore at 20 m": lambda: pipe(0.0, depth=20.0, near=4.0, far=40.0),
     "45 degrees beside the bore": lambda: pipe(45.0, depth=20.0, near=6.0, far=40.0),

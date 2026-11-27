@@ -295,3 +295,27 @@ Found while planning, which correct the spec:
 - `SPEC.md`: §8.3 checked against what was built (the probe line at the surface, the second search in the checks);
   §5.2 as is.
 - Newer Pythons and the dependency floors, before the merge.
+
+### Notes from the build
+- **Step 1:** the flag's text and helper are `UNCHECKED_RANGE` and `unchecked_range_flag` in `sources/_movement.py`,
+  shared by both troughs. The figures' footers now carry a `Within (...)` line for it on every Gaussian trough.
+- **Step 2, the stations stay the utility's own.** The plan had the stations come from the extended search; shifting
+  the extended line's distances back by the extension rounds an exact critical point (case J-C's zero lateral rotation
+  became 7e-15). So `movement_profile` keeps its own `critical_distances` call for the stations and makes the extended
+  one for the flag only: two calls per utility profile, and every existing golden value holds exactly.
+- **Only critical distances within the 3 trough widths flag an end,** so a root-finding source's zeros in its far
+  tails (Loganathan & Poulos's) don't flag a long utility. Spec decision 1 read as bounding what counts, not only the
+  search.
+- **An extension also stops short of any bore,** not only at the shallowest crown: a level utility below one tunnel's
+  crown, beside it, would otherwise run into the bore.
+- **A flagged end's reason says where its search stopped** when it was cut short of the 3 trough widths: by the 100 m
+  reach, the ground surface, the crown or a bore.
+- 🟡 **An end whose search was cut short with nothing found isn't flagged.** A steep utility rising to the surface 2 m
+  past its last vertex, over i = 9 m, isn't flagged there, though the trough's peaks past the surface weren't searched.
+  The spec's rule (flag a critical point found) is what was built; flagging an unsearched end too is for the close-out
+  to decide.
+- **M1's case A (−20 m to 20 m over i = 10 m) is AC 8's geometry,** so its tests now assert the end flags rather than
+  lengthen it, which keeps its hand tables. Loganathan & Poulos's 45° pipe (±30 m to ±35 m) and its H/D = 10 utility
+  (±40 m to ±90 m) were lengthened; the sweep's hand-table rows expect `marginal` for k = 0.5.
+- **A pre-existing overflow** (`1 / curvature` on a subnormal curvature, in `_continuous_pipe.py`), found by
+  hypothesis during the build, is fixed in its own commit.

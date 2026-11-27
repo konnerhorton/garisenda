@@ -10,6 +10,14 @@ import pandas as pd
 from garisenda._asset import Asset, asset_name
 from garisenda._inputs import judgments, record
 from garisenda._result import Result, empty_checks
+from garisenda.profile._ends import (
+    END_MARGIN,
+    END_SEARCH_MULTIPLE,
+    END_SEARCH_REACH,
+    end_flags,
+    search_ends,
+    with_end_flags,
+)
 from garisenda.sources._critical import _with_distances
 from garisenda.sources._movement import (
     Flag,
@@ -142,7 +150,8 @@ def movement_profile(asset: Asset, source: Source, *, spacing: object) -> Result
         names (``diameter`` for one tunnel, ``north.diameter`` in a
         superposition).
         ``validity`` is the worst verdict over the stations and flags, and
-        ``warnings`` the source's flags, with points as row positions.
+        ``warnings`` the source's flags, with points as row positions, and
+        for a utility the end flags (Notes).
 
     Raises
     ------
@@ -157,6 +166,22 @@ def movement_profile(asset: Asset, source: Source, *, spacing: object) -> Result
 
     Notes
     -----
+    A utility's ends are where the assessment stops, not where the pipe
+    does, so its profile is searched past them: the source's critical
+    distances are found on the utility's line extended past each end as far
+    as it is within 3 trough widths of any tunnel's axis in plan, and at most
+    100 m in plan, stopping at the ground surface if it rises, at the
+    shallowest tunnel crown if it descends, and short of any bore. An end
+    with a critical distance beyond it, or less than 3 m inside it, is
+    flagged ``"marginal"``: the largest values may lie past it, so the
+    governing values and the checks may miss them. The flag's points are the
+    stations within 3 m of that end, whose ``verdict`` becomes
+    ``"marginal"``, and its reason says where the critical point is and how
+    far to extend the utility. The 3 m margin is provisional; it, the 3
+    trough widths and the 100 m are recorded as inputs (``end_margin``,
+    ``end_search_multiple``, ``end_search_reach``). A building's wall isn't
+    flagged: its ends are the building's.
+
     The profile is the ground's movement (greenfield): the assets follow the
     ground, which is recorded as an assumption. How much of `along_strain` a
     pipe takes is decided by the utility checks, and what a wall takes by
@@ -193,14 +218,37 @@ def movement_profile(asset: Asset, source: Source, *, spacing: object) -> Result
             f"spacing {spacing_m:g} m is too fine for {where}, {length:g} m long: "
             f"it gives more than {MAXIMUM_STATIONS:,} stations."
         )
+    is_utility = label == "Utility"
     try:
         critical = np.asarray(
             source.critical_distances(start=start, end=end), dtype=np.float64
         )
+        if is_utility:
+            search = search_ends(asset, source)
     except ValueError as error:
         raise ValueError(f"{where}: {error}{_bore_remedy(asset, error)}") from error
     distance, is_critical = _stations(length, spacing_m, critical)
     values, flags, validity = profile_rows(asset, source, distance, is_critical)
+    end_records = []
+    if is_utility:
+        ends = end_flags(search, length, distance)
+        values = with_end_flags(values, ends)
+        flags = (*flags, *ends)
+        validity = worst([validity, *(flag.verdict for flag in ends)])
+        end_records = [
+            record(
+                name,
+                value,
+                kind="constant or setting",
+                unit=unit,
+                plain_number="read as SI",
+            )[1]
+            for name, value, unit in (
+                ("end_margin", END_MARGIN, "m"),
+                ("end_search_multiple", END_SEARCH_MULTIPLE, "dimensionless"),
+                ("end_search_reach", END_SEARCH_REACH, "m"),
+            )
+        ]
     return Result(
         analysis="movement_profile",
         subject=asset_id,
@@ -213,6 +261,7 @@ def movement_profile(asset: Asset, source: Source, *, spacing: object) -> Result
             *(replace(entry, name=f"{prefix}.{entry.name}") for entry in asset.inputs),
             spacing_record,
             merge_record,
+            *end_records,
         ),
         validity=validity,
         warnings=flags,

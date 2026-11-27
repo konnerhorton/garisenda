@@ -90,7 +90,10 @@ def check_row(row, volume_loss, k):
     assert row["largest_hogging_distance"] == pytest.approx(peak, rel=REL)
     for name in ("largest_settlement", "largest_compression", "largest_sagging"):
         assert row[f"{name}_distance"] == pytest.approx(20.0, rel=1e-12)
-    assert row["validity"] == "within"
+    # -20 m to 20 m: an end is flagged when sqrt(3) i, i = 20 k, is closer
+    # than 3 m inside it (k = 0.5 is 2.679 m inside).
+    short = 20 - math.sqrt(3) * 20 * k < 3
+    assert row["validity"] == ("marginal" if short else "within")
     assert row["error"] is None
 
 
@@ -197,8 +200,8 @@ def test_a_run_through_the_bore_is_recorded():
     assert np.isnan(table["largest_settlement"].iloc[1])
     assert table["utility.depth"].tolist() == [0.0, 20.0, 2.7]
     assert table["validity"].iloc[2] == "outside"
-    # Below the surface, and the trough's unchecked ranges.
-    assert table["warnings"].iloc[2] == 2
+    # Below the surface, the trough's unchecked ranges and the two ends.
+    assert table["warnings"].iloc[2] == 4
 
 
 def test_every_run_raising_raises_the_first_error():
