@@ -11,6 +11,7 @@ from doubles import (
     golden_tunnel,
     surface_trough,
     trough_at_depth,
+    without_unchecked_range,
 )
 
 import garisenda as gs
@@ -221,16 +222,19 @@ def test_a_flag_shows_its_source():
 def test_twins_below_the_surface_flag_each_tunnel(twins_below_the_surface):
     twins = twins_below_the_surface
     assert set(twins.values["verdict"]) == {"outside"}
-    assert [flag.source for flag in twins.warnings] == ["north", "south"]
+    below = without_unchecked_range(twins.warnings)
+    assert [flag.source for flag in below] == ["north", "south"]
     stations = len(twins.values)
-    for flag in twins.warnings:
+    for flag in below:
         assert flag.verdict == "outside"
         assert flag.points == tuple(range(stations))
     data = json.loads(json.dumps(twins.to_dict(), allow_nan=False))
-    assert [warning["source"] for warning in data["warnings"]] == ["north", "south"]
+    assert [warning["source"] for warning in data["warnings"]] == [
+        flag.source for flag in twins.warnings
+    ]
     text = repr(twins)
     for flag in twins.warnings:
-        assert f"outside: {flag.source}: {flag.reason}" in text
+        assert f"{flag.verdict}: {flag.source}: {flag.reason}" in text
 
 
 # M2 (b), plan step 1: a record holding a named method (AC 8, the views)

@@ -33,6 +33,7 @@ Open-source Python library for ground movements from tunneling and their effect 
 - **Names are written out in full**, no units in names, American spelling (SPEC §8.5).
 - **Every input goes through `garisenda._inputs.record()`**, which unwraps `Sourced`, converts with `to_si()` and returns the input record, **or, for a named method object, `record_method()`**, which records its name. Percent-style ratios and angles use `plain_number="refuse"` (SPEC §6).
 - **Code and tests run on the dependency floors** (numpy 1.26): no numpy 2-only functions such as `numpy.trapezoid`. The `lowest` job catches it, the default run doesn't. `numpy.trapz` is gone from numpy 2.4 too: integrate by hand.
+- **Compare against a frozen array at `rtol=1e-15`, never exactly**: macOS's and Windows's math libraries round a few values an ulp away from Linux's, and CI runs on all three.
 - **Helpers shared between test files go in `tests/doubles.py`** (on pytest's `pythonpath`), imported as `from doubles import ...`: under `--import-mode=importlib` a function in `conftest.py` can't be imported.
 - **Docstrings use ASCII `-` for minus** (ruff RUF002); the specs keep `−`.
 - **Published text has no internal references**: no `SPEC §`, `TODO #`, milestone ids or "decision n" in string literals in `src/` (docstrings, assumptions, messages), `docs/site/` or `README.md`; say the thing itself, or point to a docs page or a published source. Comments may keep them. `tests/test_published_text.py` checks it.

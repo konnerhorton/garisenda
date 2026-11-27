@@ -55,6 +55,47 @@ class Flag:
     source: str = ""
 
 
+UNCHECKED_RANGE = (
+    "No validity range is checked for {inputs}: the sources that would set "
+    "them aren't verified yet."
+)
+"""The reason of a source's flag for its unchecked inputs; {inputs} names them."""
+UNCHECKED_RANGE_LIMIT = "none checked yet; the sources' ranges aren't verified"
+"""The limit of that flag."""
+
+
+def unchecked_range_flag(inputs: tuple[str, ...], count: int) -> Flag:
+    """Return the ``"within"`` flag on every point naming the unchecked inputs.
+
+    Parameters
+    ----------
+    inputs : tuple of str
+        One phrase per unchecked input, with the value used
+        (``"k = 0.5"``), joined as "a, b or c".
+    count : int
+        The number of points.
+    """
+    names = (
+        inputs[0] if len(inputs) == 1 else f"{', '.join(inputs[:-1])} or {inputs[-1]}"
+    )
+    return Flag(
+        "within",
+        UNCHECKED_RANGE.format(inputs=names),
+        UNCHECKED_RANGE_LIMIT,
+        tuple(range(count)),
+    )
+
+
+def cover_phrases(
+    volume_loss: float, axis_depth: float, diameter: float
+) -> tuple[str, ...]:
+    """Return the phrases for an unchecked volume loss and cover z0/D."""
+    return (
+        f"volume loss {volume_loss * 100:.3g} %",
+        f"z0/D = {axis_depth / diameter:.3g}",
+    )
+
+
 @dataclass(frozen=True)
 class MethodRecord:
     """A method a source used: its name, equations and source.

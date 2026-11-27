@@ -4,7 +4,7 @@ import math
 
 import numpy as np
 import pytest
-from doubles import linear_width_double
+from doubles import linear_width_double, without_unchecked_range
 
 import garisenda as gs
 
@@ -86,7 +86,7 @@ def check(source, depth, offset, settlement, horizontal):
         horizontal, rel=REL, abs=ABS
     )
     assert movement.verdict[0] == "within"
-    assert movement.flags == ()
+    assert without_unchecked_range(movement.flags) == ()
 
 
 # AC 1: golden values through evaluate
@@ -224,7 +224,7 @@ def test_case_d_below_the_crown(make, width, settlement, horizontal):
     crown = at(source, 5.0, 17.0)
     np.testing.assert_array_equal(movement.displacement[1], crown.displacement[0])
     assert source.width_at(19.0) == pytest.approx(width, rel=1e-12)
-    (flag,) = movement.flags
+    (flag,) = without_unchecked_range(movement.flags)
     assert flag.verdict == "outside"
     assert flag.reason.startswith(CROWN_REASON)
     assert "(Bracegirdle et al. 1996, p. 660" in flag.reason
@@ -352,3 +352,19 @@ def test_trough_width_keeps_its_source():
     records = {entry.name: entry for entry in source.inputs}
     assert records["trough_width"].source == "GI report"
     assert math.isclose(source.width_at(0.0), 10.0)
+
+
+# unchecked-limits AC 2: Mair's width flags volume loss and cover unchecked.
+
+
+def test_mair_flags_volume_loss_and_cover_unchecked():
+    movement = at(mair(), [0.0, 5.0], [0.0, 10.0])
+    (flag,) = movement.flags
+    assert flag.verdict == "within"
+    assert flag.points == (0, 1)
+    assert flag.reason == (
+        "No validity range is checked for volume loss 1 % or z0/D = 3.33: the "
+        "sources that would set them aren't verified yet."
+    )
+    assert list(movement.verdict) == ["within", "within"]
+    assert not any("No validity range" in text for text in mair().assumptions)

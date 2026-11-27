@@ -17,6 +17,8 @@ garisenda is pre-alpha: the API can change between releases, and the transverse 
 - **Loganathan & Poulos (1998)'s method**, for clay: `gs.sources.loganathan_poulos(tunnel, equivalent_ground_loss=ε₀, poisson_ratio=ν, limit_angle=β)` gives the settlement (Eq. 10) and horizontal movement (Eq. 12, as published) at any point outside the bore, below the crown and the invert too. ε₀ is the equivalent ground loss at the tunnel, not the surface volume loss; the source reports its surface volume loss with `surface_volume_loss`. Its width i_w (Eq. 9, scaled for β) is the same at every depth. Every point is `within`: the paper states no depth range. `gs.plot.cross_section` draws it to 3 i_w either side, with no ±i marks, since its trough isn't Gaussian.
 - **Presets for ground movements**, in `gs.presets`: `clay_limit_angle()` (β = 45°, after Cording & Hansmire 1975) and `undrained_poisson_ratio()` (ν = 0.5), each with its source and caveats.
 - The Below the surface guide has a section on Loganathan & Poulos's method.
+- **A warning where no validity range is checked.** `gs.sources.transverse_surface_trough` and `gs.sources.transverse_trough`, with every width method, flag every point *within* with a reason naming each input whose range isn't checked, with the value used: k, volume loss and z₀/D for the surface trough; volume loss and z₀/D at depth, plus k for `oteo_trough_width`, which Oteo et al. (2003) give as of the order of 0.5–0.6 from Madrid measurements, not as a range. The verdict stays *within*, and the sweep's `warnings` column counts it. `gs.sources.TroughWidth` has `unchecked`, the phrases naming a width method's own unchecked inputs.
+- **A utility that ends short of the trough's peaks is flagged *marginal*.** A utility's ends are where you stopped the assessment, not where the pipe stops, and strains past an end aren't checked. If a point where the trough's quantities peak or change sign lies beyond an end, or less than 3 m inside it, `gs.movement_profile`, `gs.check_continuous_pipe` and `gs.check_jointed_pipe` flag that end *marginal* on the stations within 3 m of it, and the reason says how far to extend the utility. The search runs along the utility's line to 3 trough widths from any tunnel's axis, at most 100 m past an end, and stops at the ground surface and short of a bore. `passes` isn't changed by it. The 3 m margin, the 3 trough widths and the 100 m are recorded as inputs (`end_margin`, `end_search_multiple`, `end_search_reach`); the margin is provisional. A building's wall isn't flagged: its ends are the building's. The profile figure shades a flagged end amber.
 
 ### Removed
 - **`gs.sources.linear_trough_width`**, i = k (z₀ − z): no source gives that width at depth. For a width from your own k, use `gs.sources.oteo_trough_width`, whose settlement at the surface is `transverse_surface_trough`'s with the same k; below the surface its width and movements differ, and it needs θ.
@@ -34,7 +36,11 @@ garisenda is pre-alpha: the API can change between releases, and the transverse 
 - The profile of a building is labeled "Distance along wall", and the cross-section's trough panels for a building say they are at foundation level.
 - `gs.sources.TroughWidth` is resolved against the tunnel: `coefficients(axis_depth=..., diameter=...)` gives (c₀, c₁), and `at()` takes the `diameter` too. It has `depth_volume_ratio` (θ, 1 for Mair's method); `surface_coefficient` and `rate` are gone.
 - The flag below a tunnel's crown names the width method garisenda applies the crown limit to, where the method's source states none.
+- The assumption "no validity range is checked" is gone from the Gaussian troughs' results, and so is the assumption on k for `oteo_trough_width`: the warning above says both.
 - `gs.superpose` refuses a Loganathan & Poulos source together with any other kind of source, naming both: its ε₀ and a Gaussian trough's volume loss mean different things. Two or more Loganathan & Poulos sources superpose.
+
+### Fixed
+- A continuous-pipe check no longer warns of an overflow where the curvature is subnormal, almost zero; the radius there is infinite.
 
 ## 0.1.0 (2026-11-05)
 

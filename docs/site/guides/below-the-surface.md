@@ -67,7 +67,7 @@ Outside its source's range an input is flagged, not refused: every point is *out
 
 ## Below the crown
 
-The method applies only above the tunnel's crown, at depth z₀ − D/2 (Bracegirdle et al. 1996). A point deeper than that, beside the bore or below it, is flagged *outside*, not raised, and given the trough at the crown's depth, with its derivatives with respect to depth zero. The sewer above, beside the bore at 18.5 m, is flagged at every station. Movements there need another method or a numerical analysis. For Oteo's methods, whose source states no limit, the same limit is garisenda's choice, and the flag says so.
+The method applies only above the tunnel's crown, at depth z₀ − D/2 (Bracegirdle et al. 1996). A point deeper than that, beside the bore or below it, is flagged *outside*, not raised, and given the trough at the crown's depth, with its derivatives with respect to depth zero. The sewer above, beside the bore at 18.5 m, is flagged at every station. Its first vertex, 5 m from the axis, is also *marginal*: one of the trough's critical points lies 0.525 m beyond it, between it and the bore, where the sewer can't be extended. The search for peaks stops at the bore, and the flag says so. Movements there need another method or a numerical analysis. For Oteo's methods, whose source states no limit, the same limit is garisenda's choice, and the flag says so.
 
 A point inside the bore raises, as does a point above the ground surface.
 

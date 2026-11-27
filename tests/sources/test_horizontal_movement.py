@@ -29,9 +29,10 @@ WIDTHS = {
 FROZEN = (
     pathlib.Path(__file__).parent / "data" / "fields_before_horizontal_movement.npz"
 )
-# The copy was saved on numpy 2, where the fields match it exactly; numpy 1.26
-# (the floor) rounds a few values differently, by 2 ulp at most.
-ROUNDING = 0.0 if int(np.__version__.split(".")[0]) >= 2 else 1e-15
+# The copy was saved on numpy 2 on Linux. numpy 1.26 (the floor) and the math
+# libraries of macOS and Windows round a few values differently, by 2 ulp at
+# most (a relative 4e-16 seen in CI), so a few ulp are allowed everywhere.
+ROUNDING = 1e-15
 FIELDS = ("displacement", "gradient", "hessian", "third_derivative")
 
 
@@ -325,3 +326,20 @@ def test_none_gives_nan_horizontal_rows(name, without, with_method):
     assert flag.verdict == "within"
     assert flag.reason == NOT_GIVEN
     assert flag.points == tuple(range(x.size))
+
+
+# unchecked-limits AC 4: with no horizontal movement, the unchecked-range flag
+# is still there, beside the not-given flag.
+
+
+@pytest.mark.parametrize(
+    "source",
+    [at_surface(None), at_depth(None), at_depth(None, "oteo")],
+    ids=["surface", "mair", "oteo"],
+)
+def test_none_keeps_the_unchecked_range_flag(source):
+    movement = source.evaluate(x=[0.0, 5.0], y=[0.0, 0.0], depth=[0.0, 0.0])
+    reasons = [flag.reason for flag in movement.flags]
+    assert len(reasons) == 2
+    assert sum(r.startswith("No validity range is checked for ") for r in reasons) == 1
+    assert sum("not given" in r for r in reasons) == 1

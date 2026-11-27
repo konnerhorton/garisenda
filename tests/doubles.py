@@ -34,6 +34,7 @@ def linear_width_double(k):
         resolve=lambda axis_depth, diameter: (0.0, k),
         depth_volume_ratio=1.0,
         range_flags=(),
+        unchecked=(),
         crown_limit_by_garisenda=True,
         constant_volume_assumptions=(),
         inputs=(k_record,),
@@ -236,3 +237,77 @@ def assert_drawn_as_with_the_method(without, method, missing):
             np.testing.assert_allclose(
                 y, other_y[nearest], rtol=1e-12, atol=1e-15, err_msg=gid
             )
+
+
+def is_unchecked_range(flag):
+    """Whether a flag is a source's flag for its unchecked validity ranges."""
+    return flag.verdict == "within" and flag.reason.startswith(
+        "No validity range is checked for "
+    )
+
+
+def without_unchecked_range(flags):
+    """The flags other than the sources' flags for unchecked validity ranges."""
+    return tuple(flag for flag in flags if not is_unchecked_range(flag))
+
+
+def is_end_flag(flag):
+    """Whether a flag is a utility's flag for an end short of the trough's peaks."""
+    return flag.verdict == "marginal" and flag.limit.startswith(
+        "every peak or sign change of the trough"
+    )
+
+
+def end_flags(flags):
+    """A utility's end flags among some flags."""
+    return tuple(flag for flag in flags if is_end_flag(flag))
+
+
+def surface_trough_with_width(width, horizontal_movement="toward axis", tunnel=None):
+    """The surface trough with k = 0.5, V_L = 1 % and z0 = 2 i, D = 6 m.
+
+    ``width`` 9 or 10 gives the unchecked-limits spec's i = 9 m or i = 10 m.
+    """
+    if horizontal_movement == "toward axis":
+        horizontal_movement = gs.sources.toward_axis()
+    return gs.sources.transverse_surface_trough(
+        tunnel or golden_tunnel(axis_depth=2 * width),
+        volume_loss=1 * gs.units.percent,
+        trough_width_parameter=0.5,
+        horizontal_movement=horizontal_movement,
+    )
+
+
+def utility_across(start_offset, end_offset, *, angle=0.0, depth=0.0, end_depth=None):
+    """A utility over case G's tunnel axis (on the y axis), by offsets.
+
+    It runs at `angle` degrees to the tunnel's normal, through the axis, from
+    `start_offset` to `end_offset`, so it is (end - start) / cos(angle) long;
+    level at `depth` unless `end_depth` is given for its last vertex.
+    """
+    a = math.radians(angle)
+    direction = np.array([1.0, math.tan(a)])
+    first = start_offset * direction
+    last = end_offset * direction
+    return gs.utilities.Utility(
+        utility_id="U-1",
+        vertices=[
+            (first[0], first[1], depth),
+            (last[0], last[1], depth if end_depth is None else end_depth),
+        ],
+        diameter=0.3,
+    )
+
+
+def twin_troughs(width=9.0, offset=50.0):
+    """Two surface troughs, i = `width` each, axes at offsets -offset and +offset."""
+    return gs.superpose(
+        west=surface_trough_with_width(
+            width,
+            tunnel=golden_tunnel(reference_point=(-offset, 0), axis_depth=2 * width),
+        ),
+        east=surface_trough_with_width(
+            width,
+            tunnel=golden_tunnel(reference_point=(offset, 0), axis_depth=2 * width),
+        ),
+    )

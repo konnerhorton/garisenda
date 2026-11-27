@@ -4,7 +4,14 @@ from dataclasses import dataclass, replace
 import numpy as np
 import pandas as pd
 import pytest
-from doubles import continuous_check, golden_line, golden_tunnel, linear_width_double
+from doubles import (
+    continuous_check,
+    end_flags,
+    golden_line,
+    golden_tunnel,
+    linear_width_double,
+    utility_across,
+)
 
 import garisenda as gs
 from garisenda._inputs import record_method
@@ -90,7 +97,10 @@ def check_row(row, volume_loss, k):
     assert row["largest_hogging_distance"] == pytest.approx(peak, rel=REL)
     for name in ("largest_settlement", "largest_compression", "largest_sagging"):
         assert row[f"{name}_distance"] == pytest.approx(20.0, rel=1e-12)
-    assert row["validity"] == "within"
+    # -20 m to 20 m: an end is flagged when sqrt(3) i, i = 20 k, is closer
+    # than 3 m inside it (k = 0.5 is 2.679 m inside).
+    short = 20 - math.sqrt(3) * 20 * k < 3
+    assert row["validity"] == ("marginal" if short else "within")
     assert row["error"] is None
 
 
@@ -197,7 +207,8 @@ def test_a_run_through_the_bore_is_recorded():
     assert np.isnan(table["largest_settlement"].iloc[1])
     assert table["utility.depth"].tolist() == [0.0, 20.0, 2.7]
     assert table["validity"].iloc[2] == "outside"
-    assert table["warnings"].iloc[2] == 1
+    # Below the surface, the trough's unchecked ranges and the two ends.
+    assert table["warnings"].iloc[2] == 4
 
 
 def test_every_run_raising_raises_the_first_error():
@@ -835,3 +846,26 @@ def test_a_sweep_without_horizontal_movement():
     direct = run(1 * u.percent)
     assert any(f.reason.startswith("Not determined") for f in direct.warnings)
     assert (table["warnings"] == len(direct.warnings)).all()
+
+
+# unchecked-limits AC 13: a swept check carries the end flags.
+
+
+def short_pipe(volume_loss=1 * u.percent):
+    """A pipe from offset -3 m to 3 m over i = 9 m, checked: both ends flagged."""
+    source = gs.sources.transverse_surface_trough(
+        golden_tunnel(axis_depth=18.0),
+        volume_loss=volume_loss,
+        trough_width_parameter=0.5,
+        horizontal_movement=gs.sources.toward_axis(),
+    )
+    profile = gs.movement_profile(utility_across(-3.0, 3.0), source, spacing=1.0)
+    return continuous_check(profile)
+
+
+def test_a_swept_short_pipe_is_marginal_and_counts_the_flags():
+    table = gs.sweep(short_pipe, vary={"volume_loss": [1, 2] * u.percent})
+    direct = short_pipe()
+    assert table["validity"].tolist() == ["marginal", "marginal"]
+    assert table["warnings"].tolist() == [len(direct.warnings)] * 2
+    assert len(end_flags(direct.warnings)) == 2

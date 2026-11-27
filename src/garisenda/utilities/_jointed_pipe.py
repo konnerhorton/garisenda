@@ -244,7 +244,10 @@ def check_jointed_pipe(
         pipe oblique to the tunnel or changing depth, whose lateral or
         vertical movement then isn't given, ``joint_rotation`` is too. The
         flag naming undetermined checks covers the joint checks as well as
-        the barrel's. The inputs record ``pipe_type``, ``pipe_length``
+        the barrel's. An end short of the trough's peaks is flagged
+        ``"marginal"`` as for `garisenda.check_continuous_pipe`, beside the
+        ``"within"`` ends flag (which is about where joints can be), and
+        doesn't change ``passes``. The inputs record ``pipe_type``, ``pipe_length``
         (from the table, with its source), ``interaction`` and the six
         limits, and the assumptions add every preset's caveats.
 

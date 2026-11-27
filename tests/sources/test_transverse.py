@@ -2,6 +2,7 @@ import math
 
 import numpy as np
 import pytest
+from doubles import without_unchecked_range
 
 import garisenda as gs
 
@@ -90,7 +91,7 @@ def test_surface_golden_values(row):
     close(movement.hessian[0, 0, 0, 0], d2_n, 1e-4)
     assert movement.displacement[0, 1] == 0
     assert movement.verdict.tolist() == ["within"]
-    assert movement.flags == ()
+    assert without_unchecked_range(movement.flags) == ()
 
 
 def test_rotated_tunnel_in_global_components():
@@ -150,7 +151,7 @@ def test_point_below_the_surface_is_flagged_and_gets_surface_values():
         x=[5.0, 5.0, 5.0, 5.0], y=[0, 0, 0, 0], depth=[0.0, 0.0005, 2.0, 8.0]
     )
     assert movement.verdict.tolist() == ["within", "within", "outside", "outside"]
-    (flag,) = movement.flags
+    (flag,) = without_unchecked_range(movement.flags)
     assert flag.verdict == "outside"
     assert flag.points == (2, 3)
     assert "below the ground surface" in flag.reason
@@ -226,10 +227,48 @@ def test_assumptions_are_recorded():
         "Gaussian",
         "toward the tunnel axis",
         "points below the surface are flagged",
-        "No validity range is checked",
         "Idealized straight tunnel",
     ]:
         assert phrase in text
+    # The unchecked ranges are flagged instead, not said twice.
+    assert "No validity range" not in text
+
+
+# unchecked-limits AC 1: the unchecked ranges are flagged, with the values used.
+
+
+def test_unchecked_ranges_are_flagged_on_every_point():
+    source = trough(volume_loss=50 * u.percent, trough_width_parameter=0.35)
+    movement = source.evaluate(x=[0.0, 5.0, 40.0], y=[0.0] * 3, depth=[0.0] * 3)
+    assert movement.verdict.tolist() == ["within"] * 3
+    (flag,) = movement.flags
+    assert flag.verdict == "within"
+    assert flag.points == (0, 1, 2)
+    assert flag.reason == (
+        "No validity range is checked for k = 0.35, volume loss 50 % or "
+        "z0/D = 3.33: the sources that would set them aren't verified yet."
+    )
+    assert flag.limit == "none checked yet; the sources' ranges aren't verified"
+
+
+def test_unchecked_ranges_are_flagged_beside_below_the_surface():
+    movement = trough().evaluate(x=[5.0, 5.0], y=[0.0, 0.0], depth=[0.0, 2.0])
+    below, unchecked = movement.flags
+    assert below.verdict == "outside"
+    assert unchecked.verdict == "within"
+    assert unchecked.points == (0, 1)
+    assert movement.verdict.tolist() == ["within", "outside"]
+
+
+def test_unchecked_ranges_reach_the_result():
+    utility = gs.utilities.Utility(
+        utility_id="U-1", vertices=[(-30.0, 0.0, 0.0), (30.0, 0.0, 0.0)], diameter=0.3
+    )
+    result = gs.movement_profile(utility, trough(), spacing=1.0)
+    assert result.validity == "within"
+    assert [flag.reason[:33] for flag in result.warnings] == [
+        "No validity range is checked for "
+    ]
 
 
 def test_method_cites_its_unverified_sources():

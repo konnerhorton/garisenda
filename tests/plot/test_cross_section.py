@@ -569,7 +569,9 @@ def test_a_lone_trough_without_horizontal_movement():
     north = north_tunnel()
     fig, axs = gs.plot.cross_section(over(north, trough_of(north, None)))
     other, expected = gs.plot.cross_section(over(north, trough_of(north)))
-    missing = {(1, "horizontal"), (1, "stations:horizontal")}
+    # The utility, -20 m to 20 m over i = 10 m, is end-flagged: its marginal
+    # stations are ringed on the curves that are given.
+    missing = {(1, "horizontal"), (1, "stations:horizontal"), (1, "marginal")}
     assert_drawn_as_with_the_method(axs, expected, missing)
     assert not_given_notes(axs[1]) == {
         "not_given:horizontal": "Not given: the source's horizontal movement"
@@ -593,6 +595,7 @@ def test_twins_one_without_horizontal_movement():
         (1, "horizontal"),
         (1, "stations:horizontal"),
         (1, "trough:south:horizontal"),
+        (1, "marginal"),
     }
     assert_drawn_as_with_the_method(axs, expected, missing)
     # North's own trough is its own value, not a partial sum: still drawn.

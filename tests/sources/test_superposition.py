@@ -4,7 +4,12 @@ import math
 
 import numpy as np
 import pytest
-from doubles import LINEAR_DOUBLE_NAME, linear_width_double
+from doubles import (
+    LINEAR_DOUBLE_NAME,
+    is_unchecked_range,
+    linear_width_double,
+    without_unchecked_range,
+)
 
 import garisenda as gs
 from garisenda.sources._superposition import ASSUMPTION, METHOD
@@ -200,15 +205,19 @@ def test_below_the_surface_is_flagged_by_each_source():
     result = profile(case_a(), depth=5.0)
     assert (result.values["verdict"] == "outside").all()
     assert result.validity == "outside"
-    assert [flag.source for flag in result.warnings] == ["north", "south"]
+    below = without_unchecked_range(result.warnings)
+    assert [flag.source for flag in below] == ["north", "south"]
     stations = tuple(range(len(result.values)))
-    assert all(flag.points == stations for flag in result.warnings)
+    assert all(flag.points == stations for flag in below)
 
 
 def test_worst_verdict_per_point():
     movement = case_a().evaluate(x=[0.0, 7.5], y=[0.0, 0.0], depth=[0.0, 5.0])
     assert movement.verdict.tolist() == ["within", "outside"]
-    assert [flag.points for flag in movement.flags] == [(1,), (1,)]
+    assert [flag.points for flag in without_unchecked_range(movement.flags)] == [
+        (1,),
+        (1,),
+    ]
 
 
 def test_point_inside_a_bore_names_its_source():
@@ -351,7 +360,7 @@ def test_nested_names():
     assert nested.assumptions.count(ASSUMPTION) == 1
     assert nested.method[-1] == METHOD
     movement = nested.evaluate(x=[0.0], y=[50.0], depth=[1.0])
-    assert [flag.source for flag in movement.flags] == [
+    assert [flag.source for flag in without_unchecked_range(movement.flags)] == [
         "outer.north",
         "outer.south",
         "east",
@@ -416,12 +425,13 @@ def test_troughs_at_depth_flag_below_each_crown_by_source():
         x=np.array([-6.0, 15.0, 36.0]), y=np.full(3, 50.0), depth=np.full(3, 19.0)
     )
     assert list(movement.verdict) == ["outside"] * 3
-    assert [flag.source for flag in movement.flags] == ["north", "south"]
-    assert all(flag.points == (0, 1, 2) for flag in movement.flags)
-    assert "garisenda" not in movement.flags[0].reason
+    flags = without_unchecked_range(movement.flags)
+    assert [flag.source for flag in flags] == ["north", "south"]
+    assert all(flag.points == (0, 1, 2) for flag in flags)
+    assert "garisenda" not in flags[0].reason
     assert (
         f"applied to the width method {LINEAR_DOUBLE_NAME!r} by garisenda"
-        in movement.flags[1].reason
+        in flags[1].reason
     )
 
 
@@ -508,7 +518,7 @@ def test_oteo_troughs_flags_come_from_each_source():
         x=np.array([0.0, 30.0]), y=np.full(2, 50.0), depth=[5.0, 5.0]
     )
     assert list(movement.verdict) == ["outside"] * 2
-    (flag,) = movement.flags
+    (flag,) = without_unchecked_range(movement.flags)
     assert flag.source == "south"
     assert flag.reason.startswith("ground_parameter = 1.3 is outside")
 
@@ -646,3 +656,15 @@ def test_both_with_methods_unchanged():
             np.sum([getattr(part, field) for part in parts], axis=0),
         )
     assert movement.horizontal_given.all()
+
+
+# unchecked-limits AC 3: one unchecked-range flag per trough, named.
+
+
+def test_twins_flag_each_trough_s_unchecked_ranges():
+    movement = case_c().evaluate(x=[0.0, 7.5], y=[0.0, 0.0], depth=[0.0, 0.0])
+    unchecked = [flag for flag in movement.flags if is_unchecked_range(flag)]
+    assert [flag.source for flag in unchecked] == ["north", "south"]
+    assert all(flag.points == (0, 1) for flag in unchecked)
+    assert "k = 0.5, volume loss 1 % or z0/D = 3.33" in unchecked[0].reason
+    assert "k = 0.4, volume loss 1.5 % or z0/D = 5" in unchecked[1].reason

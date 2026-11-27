@@ -11,9 +11,11 @@ from doubles import (
     G_SLOPE_AT_I,
     G_TROUGH_WIDTH,
     golden_line,
+    is_end_flag,
     linear_width_double,
     surface_trough,
     trough_at_depth,
+    without_unchecked_range,
 )
 
 import garisenda as gs
@@ -213,7 +215,11 @@ def test_case_a_station_offset_and_lateral():
     np.testing.assert_allclose(values["offset"], values["distance"] - 20, atol=1e-12)
     for column in ("lateral", "lateral_slope", "lateral_curvature"):
         exactly_zero(values, column)
-    assert set(values["verdict"]) == {"within"}
+    # -20 m to 20 m over i = 10 m ends 2.679 m outside sqrt(3) i: both ends
+    # are flagged (unchecked-limits AC 8).
+    near_an_end = (values["distance"] <= 3.0) | (values["distance"] >= 37.0)
+    assert set(values["verdict"][near_an_end]) == {"marginal"}
+    assert set(values["verdict"][~near_an_end]) == {"within"}
 
 
 @pytest.mark.parametrize("o", [10.0, 5.0, 0.0])
@@ -304,8 +310,8 @@ def test_case_c_buried_is_outside_with_surface_values(reference, elevation):
     np.testing.assert_allclose(values["depth"], 2.7, rtol=1e-12)
     assert set(values["verdict"]) == {"outside"}
     assert result.validity == "outside"
-    assert len(result.warnings) == 1
-    assert result.warnings[0].points == tuple(range(len(values)))
+    (below,) = [flag for flag in result.warnings if flag.verdict == "outside"]
+    assert below.points == tuple(range(len(values)))
     surface = case_a().values
     for column in ["distance", *MOVEMENT_COLUMNS]:
         np.testing.assert_allclose(values[column], surface[column], rtol=1e-12)
@@ -340,8 +346,10 @@ def test_result_parts():
     assert inputs["volume_loss"].kind == "design judgment"
     assert inputs["utility.station"].kind == "geometry"
     assert inputs["station_merge_tolerance"].kind == "constant or setting"
-    assert result.validity == "within"
-    assert result.warnings == ()
+    assert result.validity == "marginal"
+    first, last = without_unchecked_range(result.warnings)
+    assert is_end_flag(first)
+    assert is_end_flag(last)
 
 
 # AC 10: views on a real profile
@@ -355,7 +363,7 @@ def test_views_of_case_a():
     data = json.loads(json.dumps(result.to_dict(), allow_nan=False))
     assert data["values"]["critical"][1] is True
     text = repr(result)
-    assert text.startswith("movement_profile of 'W-1': within, 11 stations")
+    assert text.startswith("movement_profile of 'W-1': marginal, 11 stations")
     assert "settlement: largest 0.01128 m at 20 m" in text
     assert "sagging -0.0001128 1/m at 20 m" in text
     assert "compression -0.00056399 at 20 m" in text
@@ -423,7 +431,8 @@ def test_case_a_governing_values():
         row = governing.loc[name]
         assert row["value"] == pytest.approx(value, rel=REL), name
         assert row["distance"] == pytest.approx(distance, rel=1e-12), name
-        assert row["verdict"] == "within"
+        near_an_end = distance <= 3.0 or distance >= 37.0
+        assert row["verdict"] == ("marginal" if near_an_end else "within")
     assert (
         governing["unit"].tolist()
         == ["m", "dimensionless", "dimensionless"] + ["1/m"] * 2
