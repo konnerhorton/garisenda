@@ -20,6 +20,8 @@ END_SEARCH_MULTIPLE = 3.0
 """How far past a utility's ends the search runs, in trough widths of any axis."""
 END_SEARCH_REACH = 100.0
 """The farthest in m, in plan, the search runs past a utility's end."""
+PROBE_END_TOLERANCE = 1e-9
+"""Distance in m within which the trough's extent reaches the probe's end."""
 
 END_LIMIT = (
     f"every peak or sign change of the trough at least {END_MARGIN:g} m inside the "
@@ -130,9 +132,10 @@ def search_ends(asset: Asset, source: Source) -> EndSearch:
         low, high = (value - END_SEARCH_REACH for value in found)
         before_plan = -low if low < 0 <= high else 0.0
         after_plan = high - plan_length if low <= plan_length < high else 0.0
-        reached_before = before_plan > 0 and found[0] <= 0.0
-        reached_after = after_plan > 0 and found[1] >= plan_length + 2 * (
-            END_SEARCH_REACH
+        # The source measures the probe again, so its ends can be an ulp off.
+        reached_before = before_plan > 0 and found[0] <= PROBE_END_TOLERANCE
+        reached_after = after_plan > 0 and found[1] >= (
+            plan_length + 2 * END_SEARCH_REACH - PROBE_END_TOLERANCE
         )
         before, stopped_before = _stop(start, -a, before_plan / horizontal, source)
         after, stopped_after = _stop(end, a, after_plan / horizontal, source)
