@@ -2,7 +2,11 @@ import matplotlib as mpl
 import matplotlib.pyplot as plt
 import numpy as np
 import pytest
-from doubles import linear_width_double
+from doubles import (
+    assert_drawn_as_with_the_method,
+    linear_width_double,
+    not_given_notes,
+)
 from matplotlib.patches import Circle, Rectangle
 
 import garisenda as gs
@@ -147,18 +151,24 @@ def test_leaves_no_global_state(case_c):
 u = gs.units
 
 
+TOWARD_AXIS = object()
+"""Toward the axis, the troughs' horizontal movement unless a test gives another."""
+
+
 def north_tunnel():
     return gs.sources.IdealizedTunnel(
         reference_point=(0, 0), azimuth=0 * u.degree, diameter=6.0, axis_depth=20.0
     )
 
 
-def trough_of(tunnel):
+def trough_of(tunnel, horizontal_movement=TOWARD_AXIS):
+    if horizontal_movement is TOWARD_AXIS:
+        horizontal_movement = gs.sources.toward_axis()
     return gs.sources.transverse_surface_trough(
         tunnel,
         volume_loss=1 * u.percent,
         trough_width_parameter=0.5,
-        horizontal_movement=gs.sources.toward_axis(),
+        horizontal_movement=horizontal_movement,
     )
 
 
@@ -547,4 +557,58 @@ def test_loganathan_poulos_beside_the_bore_draws_with_a_break():
 def test_loganathan_poulos_leaves_no_global_state():
     before = dict(mpl.rcParams)
     gs.plot.cross_section(loganathan_poulos(depth=20.0, start_offset=5, end_offset=20))
+    assert dict(mpl.rcParams) == before
+
+
+# horizontal-movement spec, AC 14: without horizontal movement the horizontal
+# panel draws no combined trough and says so; each source's own trough is drawn
+# where that source gives it; every other panel draws as with the method.
+
+
+def test_a_lone_trough_without_horizontal_movement():
+    north = north_tunnel()
+    fig, axs = gs.plot.cross_section(over(north, trough_of(north, None)))
+    other, expected = gs.plot.cross_section(over(north, trough_of(north)))
+    missing = {(1, "horizontal"), (1, "stations:horizontal")}
+    assert_drawn_as_with_the_method(axs, expected, missing)
+    assert not_given_notes(axs[1]) == {
+        "not_given:horizontal": "Not given: the source's horizontal movement"
+    }
+    assert not_given_notes(axs[0]) == {}
+    assert axs[1].get_legend() is None
+    plt.close(fig)
+    plt.close(other)
+
+
+def test_twins_one_without_horizontal_movement():
+    north = north_tunnel()
+    south = north.parallel(offset=15.0, diameter=6.0, axis_depth=20.0)
+    without = over(
+        north, gs.superpose(north=trough_of(north), south=trough_of(south, None))
+    )
+    method = over(north, gs.superpose(north=trough_of(north), south=trough_of(south)))
+    fig, axs = gs.plot.cross_section(without)
+    other, expected = gs.plot.cross_section(method)
+    missing = {
+        (1, "horizontal"),
+        (1, "stations:horizontal"),
+        (1, "trough:south:horizontal"),
+    }
+    assert_drawn_as_with_the_method(axs, expected, missing)
+    # North's own trough is its own value, not a partial sum: still drawn.
+    assert "trough:north:horizontal" in gids(axs[1])
+    assert not_given_notes(axs[1]) == {
+        "not_given:horizontal": (
+            "Not given: combined trough; horizontal movement of 'south'"
+        )
+    }
+    plt.close(fig)
+    plt.close(other)
+
+
+def test_without_horizontal_movement_leaves_no_global_state():
+    north = north_tunnel()
+    before = dict(mpl.rcParams)
+    fig, _ = gs.plot.cross_section(over(north, trough_of(north, None)))
+    plt.close(fig)
     assert dict(mpl.rcParams) == before

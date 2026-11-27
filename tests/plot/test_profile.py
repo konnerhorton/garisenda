@@ -2,6 +2,7 @@ import matplotlib as mpl
 import matplotlib.pyplot as plt
 import numpy as np
 import pytest
+from doubles import assert_drawn_as_with_the_method, not_given_notes
 from matplotlib.patches import Rectangle
 
 import garisenda as gs
@@ -472,4 +473,102 @@ def test_a_jointed_check_needs_eight_axes(jointed):
 def test_a_jointed_check_leaves_no_global_state(jointed):
     before = dict(mpl.rcParams)
     gs.plot.profile(jointed)
+    assert dict(mpl.rcParams) == before
+
+
+# horizontal-movement spec, AC 14: a panel whose quantity isn't given draws no
+# line and says so; every other panel draws as with the method.
+
+
+@pytest.fixture
+def without_horizontal(make_check, make_jointed):
+    figures = {}
+    for name, check in (("continuous", make_check), ("jointed", make_jointed)):
+        figures[name] = (
+            gs.plot.profile(check(horizontal_movement=None))[1],
+            gs.plot.profile(check())[1],
+        )
+    yield figures
+    plt.close("all")
+
+
+MISSING_PIPE = {
+    (1, "along"),
+    (2, "axial_strain"),
+    (2, "discrete_axial_strain"),
+    (5, "tensile_strain"),
+    (5, "discrete_tensile_strain"),
+    (5, "compressive_strain"),
+    (5, "discrete_compressive_strain"),
+    (2, "check:axial_tension"),
+    (2, "check:axial_compression"),
+    (5, "check:tensile_strain"),
+    (5, "check:compressive_strain"),
+}
+
+
+@pytest.mark.parametrize("kind", ["continuous", "jointed"])
+def test_pipe_panels_without_horizontal_movement(without_horizontal, kind):
+    without, method = without_horizontal[kind]
+    missing = set(MISSING_PIPE)
+    if kind == "jointed":
+        missing |= {
+            (7, "joint_opening"),
+            (7, "joint_outer_opening"),
+            (7, "check:joint_pullout"),
+            (7, "closure"),
+        }
+    assert_drawn_as_with_the_method(without, method, missing)
+    notes = [not_given_notes(ax) for ax in without]
+    assert notes[1] == {
+        "not_given:horizontal_movement": (
+            "Along not given: the source's horizontal movement"
+        )
+    }
+    for panel, name in ((2, "axial_strain"), (5, "combined_strain")):
+        assert notes[panel] == {
+            f"not_given:{name}": "Not determined: horizontal movement not given"
+        }
+    if kind == "jointed":
+        assert notes[7] == {
+            "not_given:joint_opening": "Not determined: horizontal movement not given"
+        }
+    noted = {1, 2, 5, 7}
+    assert all(not notes[panel] for panel in range(len(notes)) if panel not in noted)
+    # The method's figure has no such note.
+    assert not any(not_given_notes(ax) for ax in method)
+
+
+def test_a_superposition_names_the_source_without_it(case_a):
+    tunnel_ = case_a.source.tunnel
+    twin = tunnel_.parallel(offset=15.0, diameter=6.0, axis_depth=20.0)
+
+    def trough(reference, horizontal_movement):
+        return gs.sources.transverse_surface_trough(
+            reference,
+            volume_loss=1 * gs.units.percent,
+            trough_width_parameter=0.5,
+            horizontal_movement=horizontal_movement,
+        )
+
+    source = gs.superpose(
+        north=trough(tunnel_, gs.sources.toward_axis()), south=trough(twin, None)
+    )
+    result = gs.movement_profile(case_a.asset, source, spacing=5.0)
+    fig, axs = gs.plot.profile(result)
+    assert not_given_notes(axs[1]) == {
+        "not_given:horizontal_movement": (
+            "Along not given: horizontal movement of 'south'"
+        )
+    }
+    assert not_given_notes(axs[2]) == {
+        "not_given:strain_along": "Not determined: horizontal movement not given"
+    }
+    plt.close(fig)
+
+
+def test_without_horizontal_movement_leaves_no_global_state(make_check):
+    before = dict(mpl.rcParams)
+    fig, _ = gs.plot.profile(make_check(horizontal_movement=None))
+    plt.close(fig)
     assert dict(mpl.rcParams) == before

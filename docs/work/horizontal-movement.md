@@ -454,3 +454,13 @@ No change in behavior: every source still gives horizontal movement.
   and 0.5), with margin: on a grid of angles 5–89°, depths 0–16 m and diameters 0.05–1.5 m, every oblique extreme is
   sin²θ of the square one or less. The resultant curvature peaks on the tunnel's axis, where the lateral curvature is
   zero (u_n is odd in the offset), so the lateral part never governs. The test reads the check's analytical extremes.
+- Step 10: a profile line whose column is NaN at every station isn't drawn. The note's wording, settled in the build: a
+  movement column "Not given: the source's horizontal movement" (in a superposition, "horizontal movement of
+  'south'"), prefixed by the lines' labels when only some of the panel's are missing ("Along not given: ..."); a
+  derived one "Not determined: horizontal movement not given". Notes sit at the top left (missing limits are at the
+  right), except the building's tensile strain panel, where the note is centered because the acceptable limit's
+  label is at the top left. The panel gid is the title in snake case (`not_given:axial_strain`,
+  `not_given:combined_strain`, `not_given:strain_along`). The cross-section's horizontal panel drops the stations too,
+  and its legend when nothing labeled is left. Without along movement its critical points aren't stations, so the
+  tests compare each line with the method's at the stations both figures share (`assert_drawn_as_with_the_method` in
+  `tests/doubles.py`). The building's range no longer calls `DamageCategories.category` with NaN.

@@ -178,3 +178,61 @@ def golden_line(start, end, utility_id="G-1"):
         vertices=np.array([point(*start), point(*end)]),
         diameter=0.3,
     )
+
+
+def drawn_lines(axs):
+    """Each panel's lines by gid, as (x, y) arrays, for comparing two figures.
+
+    A gid drawn more than once (a zone end on each zone) is keyed by its
+    occurrence too: ``zone_end``, ``zone_end#1`` and so on.
+    """
+    panels = []
+    for ax in axs:
+        lines = {}
+        for item in ax.get_lines():
+            gid = item.get_gid()
+            if not gid:
+                continue
+            key, count = gid, 1
+            while key in lines:
+                key, count = f"{gid}#{count}", count + 1
+            lines[key] = (np.asarray(item.get_xdata()), np.asarray(item.get_ydata()))
+        panels.append(lines)
+    return panels
+
+
+def not_given_notes(ax):
+    """The texts of a panel's notes that something isn't given, by gid."""
+    return {
+        item.get_gid(): item.get_text()
+        for item in ax.texts
+        if str(item.get_gid()).startswith("not_given:")
+    }
+
+
+def assert_drawn_as_with_the_method(without, method, missing):
+    """Every line but those in `missing` (panel, gid) is drawn as with the method.
+
+    Lines are compared at the stations drawn without it, each matched to the
+    method's at the same distance (within 1e-9 m).
+    """
+    for panel, (lines, expected) in enumerate(
+        zip(drawn_lines(without), drawn_lines(method), strict=True)
+    ):
+        absent = {gid for where, gid in missing if where == panel}
+        assert set(lines) == set(expected) - absent, panel
+        for gid, (x, y) in lines.items():
+            # Without horizontal movement, its critical points aren't stations:
+            # every station drawn is one of the method's, with the same value.
+            other_x, other_y = expected[gid]
+            if len(x) == len(other_x):
+                np.testing.assert_array_equal(x, other_x, err_msg=gid)
+                np.testing.assert_allclose(
+                    y, other_y, rtol=1e-12, atol=1e-15, err_msg=gid
+                )
+                continue
+            nearest = np.abs(np.asarray(x, dtype=float)[:, None] - other_x).argmin(1)
+            np.testing.assert_allclose(x, other_x[nearest], rtol=0, atol=1e-9)
+            np.testing.assert_allclose(
+                y, other_y[nearest], rtol=1e-12, atol=1e-15, err_msg=gid
+            )
