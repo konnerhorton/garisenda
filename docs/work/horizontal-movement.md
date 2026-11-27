@@ -464,3 +464,16 @@ No change in behavior: every source still gives horizontal movement.
   and its legend when nothing labeled is left. Without along movement its critical points aren't stations, so the
   tests compare each line with the method's at the stations both figures share (`assert_drawn_as_with_the_method` in
   `tests/doubles.py`). The building's range no longer calls `DamageCategories.category` with NaN.
+- Step 11: the guides' "without horizontal movement" text went into a section of the Below the surface guide, with
+  decision 2's table, and a short section each in the Continuous pipes, Jointed pipes and Buildings guides linking to
+  it; the profile and cross-section figure pages say what the note means. Bracegirdle et al.'s Eq. 3 is described as
+  not offered because it hasn't been read from a clean copy, without the 1.54 and 4.6 ratios, which rest on that
+  unchecked reading.
+- Step 12: the eye check (AC 14) drew the `None` figures in a scratch script, since the docs' examples all pass a
+  method. Two defects, fixed here in `plot/_profile.py`: on a level pipe square to the tunnel, the horizontal panel's
+  only line left is the lateral one, exactly zero, and matplotlib (with shared x) scaled its axis to 1e-17, so a panel
+  whose data is one level gets ±0.055 about it, as an empty one has (`_unscale_flat`); and that lone line had no
+  legend, which is now drawn whenever a panel's other lines aren't given. Tested in `tests/plot/test_profile.py`.
+  On the dependency floors, AC 3's exact comparison failed from step 2 on: the frozen copy was saved on numpy 2, and
+  numpy 1.26 rounds 40 of its 180 values per array differently, by 2 ulp at most (4.5e-16 relative). The comparison
+  stays exact on numpy 2 and allows 1e-15 relative on numpy 1. Python 3.13, 3.14 and the floors pass (1343 tests).

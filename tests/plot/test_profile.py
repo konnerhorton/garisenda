@@ -539,6 +539,18 @@ def test_pipe_panels_without_horizontal_movement(without_horizontal, kind):
     assert not any(not_given_notes(ax) for ax in method)
 
 
+@pytest.mark.parametrize("kind", ["continuous", "jointed"])
+def test_a_lone_zero_line_is_named_and_readable(without_horizontal, kind):
+    # Square to the tunnel, the lateral movement is exactly zero and is the
+    # horizontal panel's only line: it keeps its legend, and its axis isn't
+    # scaled to rounding noise.
+    without, _ = without_horizontal[kind]
+    ax = without[1]
+    assert [text.get_text() for text in ax.get_legend().get_texts()] == ["Lateral"]
+    low, high = sorted(ax.get_ylim())
+    assert low == pytest.approx(-0.055) and high == pytest.approx(0.055)
+
+
 def test_a_superposition_names_the_source_without_it(case_a):
     tunnel_ = case_a.source.tunnel
     twin = tunnel_.parallel(offset=15.0, diameter=6.0, axis_depth=20.0)

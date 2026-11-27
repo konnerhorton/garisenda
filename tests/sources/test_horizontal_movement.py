@@ -29,6 +29,9 @@ WIDTHS = {
 FROZEN = (
     pathlib.Path(__file__).parent / "data" / "fields_before_horizontal_movement.npz"
 )
+# The copy was saved on numpy 2, where the fields match it exactly; numpy 1.26
+# (the floor) rounds a few values differently, by 2 ulp at most.
+ROUNDING = 0.0 if int(np.__version__.split(".")[0]) >= 2 else 1e-15
 FIELDS = ("displacement", "gradient", "hessian", "third_derivative")
 
 
@@ -156,7 +159,7 @@ def test_trough_at_depth_is_unchanged_with_constant_volume(width):
     )
     for field in FIELDS:
         np.testing.assert_allclose(
-            getattr(movement, field), data[f"{width}_{field}"], rtol=0, atol=0
+            getattr(movement, field), data[f"{width}_{field}"], rtol=ROUNDING, atol=0
         )
 
 
@@ -167,7 +170,7 @@ def test_surface_trough_is_unchanged_with_toward_the_axis():
     )
     for field in FIELDS:
         np.testing.assert_allclose(
-            getattr(movement, field), data[f"surface_{field}"], rtol=0, atol=0
+            getattr(movement, field), data[f"surface_{field}"], rtol=ROUNDING, atol=0
         )
 
 

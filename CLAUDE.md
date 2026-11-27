@@ -29,7 +29,7 @@ Open-source Python library for ground movements from tunneling and their effect 
 - **Every assessment has a figure** (SPEC §9).
 - **Hand values printed to n figures are compared to their stated tolerance plus half a unit in the last digit**, never to the tolerance alone (M4 (a)'s `golden()` in `tests/buildings/test_check_building.py`). Match distances with `np.isclose(..., rtol=0, atol=...)`: the default `rtol=1e-5` matches a neighboring station on a long asset.
 - **Test a source on segments at any angle, not only perpendicular to the tunnel**: an oblique segment has a lateral component, and its peaks (M1's lateral-curvature peaks) are missed by perpendicular-only hand calculations.
-- **Never fill missing data**, never drop it silently (SPEC §10).
+- **Never fill missing data**, never drop it silently (SPEC §10). What a source doesn't give is NaN in its arrays: compute the field with a value and set the rows to NaN after, since NaN × 0 is NaN and would spoil the rows that are given. Test a check with `horizontal_movement=None` too.
 - **Names are written out in full**, no units in names, American spelling (SPEC §8.5).
 - **Every input goes through `garisenda._inputs.record()`**, which unwraps `Sourced`, converts with `to_si()` and returns the input record, **or, for a named method object, `record_method()`**, which records its name. Percent-style ratios and angles use `plain_number="refuse"` (SPEC §6).
 - **Code and tests run on the dependency floors** (numpy 1.26): no numpy 2-only functions such as `numpy.trapezoid`. The `lowest` job catches it, the default run doesn't. `numpy.trapz` is gone from numpy 2.4 too: integrate by hand.

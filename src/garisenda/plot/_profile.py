@@ -38,6 +38,9 @@ from garisenda.sources._tunnel import IdealizedTunnel
 SHADE = {"marginal": "#f6d58e", "outside": "#f2a7a0"}
 """The fill of stations that aren't within, by verdict."""
 
+FLAT = 1e-9
+"""A panel's data range below which it is one level, in display units."""
+
 CHECK_ANALYSIS = "continuous_pipe_check"
 """The analysis drawn in six panels."""
 
@@ -385,6 +388,7 @@ def profile(
             _mark_governing(ax, spec, result, display)
             mark_checks(ax, spec, result, display)
             _mark_closure(ax, spec, values, distance, display)
+            _unscale_flat(ax)
             if spec.down:
                 ax.invert_yaxis()
         if result.analysis == BUILDING_ANALYSIS:
@@ -481,7 +485,8 @@ def _draw_lines(
     if dashed:
         handles.append(Line2D([], [], color="0.3", linewidth=1.0, linestyle=DASHED))
         labels.append("Discrete")
-    if len(handles) > 1:
+    # A lone line is named too when the panel's others aren't given.
+    if len(handles) > 1 or (handles and missing):
         # Above the panel, left, clear of the lines and the limits' labels.
         ax.legend(
             handles,
@@ -559,6 +564,19 @@ def _shade(ax: Axes, values: pd.DataFrame, distance: FloatArray) -> None:
                 )
             else:
                 ax.axvline(distance[first], color=color, linewidth=2, gid=name)
+
+
+def _unscale_flat(ax: Axes) -> None:
+    """Give a panel whose data is all one level, such as zero, a readable range.
+
+    On axes sharing x, matplotlib scales a flat line's y axis to rounding
+    noise (1e-17), as when the only line left is a lateral movement of exactly
+    zero. Such a panel gets the range an empty one has, +-0.055 about the level.
+    """
+    low, high = ax.dataLim.intervaly
+    if np.isfinite(low) and np.isfinite(high) and high - low < FLAT:
+        middle = 0.5 * (low + high)
+        ax.set_ylim(middle - 0.055, middle + 0.055)
 
 
 def _critical_ticks(ax: Axes, values: pd.DataFrame, distance: FloatArray) -> None:
