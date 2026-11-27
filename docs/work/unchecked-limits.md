@@ -313,7 +313,11 @@ Found while planning, which correct the spec:
 - 🟡 **An end whose search was cut short with nothing found isn't flagged.** A steep utility rising to the surface 2 m
   past its last vertex, over i = 9 m, isn't flagged there, though the trough's peaks past the surface weren't searched.
   The spec's rule (flag a critical point found) is what was built; flagging an unsearched end too is for the close-out
-  to decide.
+  to decide. **Decided at the close-out (2026-11-27): kept as built.** A surface or a bore is where the straight line
+  can't go, and where the pipe really goes is M5's geometry; recorded in SPEC §8.3 and TODO #43.
+- **Close-out:** the profile and continuous-check figures of a utility from −8 m to 8 m over i = 9 m were looked at
+  (AC 18): both ends shaded amber, the footer's three flag lines legible. There's no sweep figure; the sweep's flags
+  are its `validity` and `warnings` columns.
 - **M1's case A (−20 m to 20 m over i = 10 m) is AC 8's geometry,** so its tests now assert the end flags rather than
   lengthen it, which keeps its hand tables. Loganathan & Poulos's 45° pipe (±30 m to ±35 m) and its H/D = 10 utility
   (±40 m to ±90 m) were lengthened; the sweep's hand-table rows expect `marginal` for k = 0.5.

@@ -22,7 +22,7 @@ Items to think through or research. Each item notes who owns it and the SPEC sec
 - **To verify:** O'Reilly & New (1982) for trough width (the cohesive and granular linear fits); Peck (1969) for the Gaussian form; the relation between maximum settlement, volume loss and trough width; horizontal movement at the surface.
 - **Golden values:** hand calculations now; a worked example from one of these once read.
 - **In hand:** Taylor (1995), Eqs. 1–4 and 6, pp. 124–125, and Mair & Taylor (1997), Eqs. 9–10, p. 2362, restate the surface trough and horizontal movement toward the axis (see `docs/reference/sources.md`). They are reviews, so the originals (Peck 1969, O'Reilly & New 1982) still need reading unless the authors' own restatement applies (SPEC §2.1).
-- **Used unverified:** the Gaussian form, the volume relation and horizontal movement toward the axis, cited with 🔬 and no equation numbers. Verifying them adds the equation numbers and the validity ranges for k, volume loss and cover, and replaces the "no range checked" assumption and warning (SPEC §5.2).
+- **Used unverified:** the Gaussian form, the volume relation and horizontal movement toward the axis, cited with 🔬 and no equation numbers. Verifying them adds the equation numbers and the validity ranges for k, volume loss and cover, whose checks replace the *within* flag that names the unchecked inputs (`UNCHECKED_RANGE` in `sources/_movement.py`, and `TroughWidth.unchecked` for k in `oteo_trough_width`; SPEC §5.2).
 
 ### 3. Subsurface movements · You and Claude · SPEC §13 Q2
 - **To read:** Mair, Taylor & Bracegirdle (1993), *Géotechnique* 43(2), 315–320, the original of the clay method; check its equation and whether it states a validity limit other than the crown. If it does, it governs.
@@ -78,21 +78,6 @@ Items to think through or research. Each item notes who owns it and the SPEC sec
 
 From a whole-package review at `dc59a48` for whether an AI agent can use garisenda to produce work an engineer can sign off, with two trial agents working from the published docs only (one run each: a jointed main over twin tunnels, a welded main over a volume loss sweep). Probe scripts are not kept; each item gives enough to reproduce.
 
-### 15. Flag an asset that ends where the trough is still significant · Claude · SPEC §8.3, §7
-- **What happens:** a utility from −3 m to +3 m over a trough with i = 9 m returns `within` with no warnings; `axial_tension` is `none` with `passes=True`, though the tension peak (about ±√3 i ≈ ±15.6 m) is beyond the pipe's ends. A truncated pipe passes, and nothing says its extent was too short.
-- The provisional 3 m margin and how it's read are in SPEC §8.3 (🟡).
-- **Open:** whether it applies to the profile or only to the checks. Needs its own unit.
-- **Still open at the 2026-11-27 review:** reproduced, and on the polyline route too: `Utility(vertices=[(-40, 0, 2), (40, 0, 2)] * u.ft, ...)` over `transverse_trough` with Mair's width (i ≈ 9 m) reports its largest tension at distance 0, the pipe's end, with no flag. STATUS lists it as decided, not built.
-- **Notes for the intent:**
-  - **Utilities only, probably.** A building wall's ends are real ends: trial C's wall ending 5 m from the axis, inside the sagging zone, is right as computed, and the building check has its own `cutoff`. A utility's ends are where the assessor stopped, and the pipe goes on. Decide whether a building is ever flagged, and say so in SPEC §8.3.
-  - **Profile or checks:** a flag on the profile reaches the checks without extra code, because a check carries its profile's flags (a check on a profile with `horizontal_movement=None` shows the profile's flag). The checks are what pass wrongly; the profile's governing values are wrong too ("tension none").
-  - **What's in place:** every source has `critical_distances(start=, end=)` (`sources/_transverse.py:314`, `_superposition.py:341`, the trough at depth and Loganathan & Poulos), which `movement_profile` calls over the segment (`profile/_movement_profile.py:197`). Every source also has `trough_extent(start=, end=, multiple=)` (`sources/_movement.py:272`), which the building cut-off uses.
-  - **Two rules to choose between:** (a) SPEC §8.3's: call `critical_distances` over the segment extended beyond each end, and flag when one falls beyond an end or within the 3 m margin inside it. (b) Flag when `trough_extent(multiple=m)` isn't inside the asset. (a) follows the peaks the checks use, with no new judgment, but a constant margin doesn't scale with i. (b) is simpler but needs an m. Either way the margin is a constant recorded on the result, as `station_merge_tolerance` is.
-  - **Which verdict:** `marginal` (the values are right for the length given, the length is the problem) or `within` plus a warning, as the discrete end gaps use. `outside` would mean the method doesn't apply, which isn't the case.
-  - **Several tunnels:** superposition's `critical_distances` already covers every trough, so the rule needs no special case. Test it on twin tunnels with the pipe ending between them.
-  - **Tests:** the −3 to +3 m case; an oblique segment (CLAUDE.md's convention); a pipe long enough not to be flagged; and the sweep's `warnings` column.
-  - **Docs:** the profile's guide section on stations, and the continuous and jointed pipe guides, should say how far a pipe has to run. Getting started's pipe (−25 m to 30 m, i = 10 m) should stay clear of the flag.
-
 ### 23. A governing utilization for a check and a sweep · You · SPEC §5.1, §5.3
 - `checks` and `gs.sweep` give no overall governing utilization or pass, so trial B took the maximum itself and bisected for the volume loss at which the pipe stops passing. A symmetric peak reports one location only (trial A).
 - **Open:** whether to add a governing row or column (with `None` limits and NA passes handled explicitly), and whether to report both locations of a symmetric peak.
@@ -120,7 +105,7 @@ From a whole-package review at `dc59a48` for whether an AI agent can use garisen
     - **`gs.sweep`'s re-recording of varied values** (`_sweep.py:264`). A sweep over `[0.4, 0.5]` for k has to keep working.
   - **Garisenda's own constants** (`surface_tolerance`, `station_merge_tolerance`, `critical_distance_*`) are recorded as "plain number, read as m". They aren't user inputs, so give them a `given_as` of their own ("constant"), or a user scanning for plain numbers finds false hits.
   - **The error:** `_units.to_si`'s refusal already names the argument and shows the fix (`_EXAMPLES`). Extend it with a length example, `axis_depth=20 * gs.units.m`, and for vertex arrays `[(x, y, depth), ...] * gs.units.m`.
-  - **Order:** after #36 (below), so the unchecked-range warning is built on the final input path. Expect a mechanical change across the tests: 22 test files build tunnels from plain numbers (`reference_point=(0, 0)`, `diameter=6.0`).
+  - **Order:** next; the unchecked-range warning is built, so it goes through the new input path with everything else. Expect a mechanical change across the tests: 22 test files build tunnels from plain numbers (`reference_point=(0, 0)`, `diameter=6.0`).
   - **Docs:** getting started's sentence on plain numbers, the Conventions page, and the continuous-pipes example's oblique pipe (plain vertices with `* u.m` on the array, which works already).
 
 ### 29. "Station" for a result's points · You · SPEC §8.5
@@ -153,17 +138,7 @@ From a whole-package review at `dc59a48` for whether an AI agent can use garisen
 
 ## Agent-use review (2026-11-27)
 
-From a whole-package review at `4862720` (after horizontal movement), with three trial agents working from the published docs only (one run each: a jointed main over twin tunnels, a welded main over a volume loss sweep, and a masonry terrace wall over one tunnel). Probe scripts are not kept; each item gives enough to reproduce. Still open from the first review: #15 and #27 (notes added to each), and #23. Closed since: #18's label, #19, #20, #21, #22 and #24.
-
-### 36. A warning where no validity range is checked · Claude · SPEC §5.2, TODO #2
-- **What happens:** `transverse_surface_trough` with volume loss 50 %, k = 0.01 or k = 5 gives `within` and `warnings=()`. The only trace is one assumption among 9 to 23. Trial B passed k = 0.35 to `oteo_trough_width`, whose docstring gives 0.5–0.6 for Madrid, and nothing flagged it. SPEC §5.2 decided the warning, and STATUS lists it as decided, not built.
-- **Notes for the intent:**
-  - **The pattern exists:** Loganathan & Poulos already return a `Flag("within", RANGE, RANGE_LIMIT, every point)` (`sources/_loganathan_poulos.py:549`), and the building check warns that "the staged method states no range of validity of its own". The Gaussian troughs are what's missing: `sources/_transverse.py` (k, volume loss and cover; assumption at line 56) and `sources/_transverse_trough.py` (volume loss, line 72; plus k for `oteo_trough_width`, the assumption at `_trough_width.py:241`).
-  - **Where:** each source's `evaluate()` adds the flag to every point, as the trough at depth adds `width.range_flags` (`_transverse_trough.py:579`). Superposition keeps each flag's source, so twin tunnels say which trough. Name the unchecked inputs in the reason, and in `limit` say what would set them (the sources, TODO #2).
-  - **Decide:** whether the assumption stays once the warning exists (it duplicates it), and whether a width method without a range (Mair's: no k) needs a flag at all.
-  - **A plausibility band is the other option** (`marginal` for, say, k outside 0.2–1.0 or volume loss over 5 %). SPEC §5.2 chose the warning alone until TODO #2 sets real ranges. Trial B's case is the argument for a band: a warning says only that nothing was checked.
-  - **Ripple:** the sweep's `warnings` column becomes nonzero for every Gaussian run, the figures' footers gain a line, and the docs' printed outputs (`docs/site/examples/*.txt` from `prepare_site.py`) change. Getting started's warning box says "the result says so in its assumptions", which becomes "in its warnings".
-  - **Tests:** one per source and width method, and one through `superpose`.
+From a whole-package review at `4862720` (after horizontal movement), with three trial agents working from the published docs only (one run each: a jointed main over twin tunnels, a welded main over a volume loss sweep, and a masonry terrace wall over one tunnel). Probe scripts are not kept; each item gives enough to reproduce. Still open from the first review: #27 (notes added) and #23. Closed since: #15, #18's label, #19, #20, #21, #22 and #24; and #36 from this one.
 
 ### 37. An asset nearly parallel to the tunnel passes every check · You · SPEC §1.3, §7, TODO #10
 - **What happens:** the same pipe, 2 m deep over a 6 m tunnel at 20 m with 1 % volume loss, with a 100 µε tension limit. Square to the tunnel, its tension utilization is 1.87 and it fails. At 10° to the tunnel it is 0.006; at 0°, parallel, every utilization is NaN and `passes` is True on five checks. The result is `within` with no warning. For a parallel asset the longitudinal trough governs, and garisenda doesn't model it.
@@ -196,4 +171,5 @@ From a whole-package review at `4862720` (after horizontal movement), with three
 
 ### 43. How far past a utility's ends the end flag searches · Claude · SPEC §8.3 · revisit in M5
 - **Provisional, from the unchecked-limits plan review:** the search past each end stops at 100 m, and a sloping utility's descending extension stops at the shallowest tunnel crown, so it never enters a bore. Both are stand-ins until real geometry exists.
+- **Decided at the close-out:** an end whose search was cut short (surface, crown, bore or the 100 m) with no critical point found isn't flagged; a flagged end's reason says where its search stopped. Revisit with the rest.
 - **In M5:** with real alignments and polylines, decide how far the search runs (to 3 trough widths without a fixed cap, or past the polyline's own next segment), and how an extension that descends toward a bore or runs nearly parallel to a tunnel (#37) is handled.

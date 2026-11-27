@@ -5,13 +5,10 @@
 Last checkpoint: 2, after Loganathan & Poulos (1998), 2026-11-15, `b221932`.
 
 ## In progress
-- **What a result can't vouch for** (`unchecked-limits`, `docs/work/unchecked-limits.md`): build steps 1–4 done (the
-  docs last).
-- **First step:** plan step 5 on Opus, the close-out, including the 🟡 in "Notes from the build" (an end whose search
-  was cut short with nothing found).
+- None.
 
 ## Open
-- **Decided, not built:** a warning on a result where no validity range was checked (SPEC §5.2); each input's unit and how it was given in the summary (SPEC §6); the flag for an asset that ends where the trough is still significant, with a provisional 3 m margin (SPEC §8.3, TODO #15).
+- **Decided, not built:** each input's unit and how it was given in the summary (SPEC §6).
 - **Sources not verified:** the transverse trough's (TODO #2); the building method's originals (TODO #7); the originals of Oteo's width, cited through the authors' own restatements (TODO #33). Results are for trying the library, not for design.
 - **Checkpoint 1's review items:** TODO #26.
 
@@ -25,5 +22,6 @@ Last checkpoint: 2, after Loganathan & Poulos (1998), 2026-11-15, `b221932`.
 - **Oteo's trough width at depth** (2026-11-14): Oteo et al. (2003)'s two methods replace the linear width (TODO #28).
 - **Loganathan & Poulos (1998)** (2026-11-15): their closed-form source for clay, below the crown too, with presets for β and ν.
 - **Horizontal movement** (2026-11-27): a required method on the Gaussian troughs, `constant_volume()` or `toward_axis()`, or `None` for settlement only, with the checks that need it undetermined.
+- **What a result can't vouch for** (2026-11-27): a warning naming the inputs whose range isn't checked, and a utility that ends short of the trough's peaks flagged *marginal*, with how far to extend it.
 
 Releases: `CHANGELOG.md`. Every merge: `git log --first-parent main`.
