@@ -560,7 +560,8 @@ def _with_strains(values: pd.DataFrame, radius: float) -> pd.DataFrame:
     lateral = values["lateral_curvature"].to_numpy(dtype=np.float64)
     curvature = np.hypot(vertical, lateral)
     bending = radius * curvature
-    with np.errstate(divide="ignore"):
+    # 1 / a subnormal curvature overflows to inf, the radius it is.
+    with np.errstate(divide="ignore", over="ignore"):
         radius_of_curvature = np.where(curvature > 0, 1 / curvature, np.inf)
     radius_of_curvature[np.isnan(curvature)] = np.nan
     columns = {
@@ -627,7 +628,7 @@ def _with_discrete(
         kappa_l = second_difference("lateral", lateral)
         curvature = np.hypot(kappa_v, kappa_l)
         bending = radius * curvature
-        with np.errstate(divide="ignore"):
+        with np.errstate(divide="ignore", over="ignore"):
             radius_of_curvature = np.where(curvature > 0, 1 / curvature, np.inf)
         radius_of_curvature[np.isnan(curvature)] = np.nan
         columns = {
