@@ -152,7 +152,9 @@ def loganathan_poulos(
       - 4 z (z + H) / (x^2 + (H + z)^2)^2].
       The paper's x is positive away from the axis and its U_x negative,
       toward the axis, for x > 0; with x the offset to the right it is u_n
-      with no change of sign. It is zero over the axis.
+      with no change of sign. It is zero over the axis. It comes with the
+      solution, from the same elastic field as the settlement, so unlike the
+      Gaussian troughs this source takes no ``horizontal_movement`` method.
 
     The paper writes eps0 R^2 as (4 g R + g^2) / 4 from the gap parameter g
     (Eq. 2). Its surface settlement, Eq. 8, is misprinted with
@@ -546,7 +548,11 @@ class LoganathanPoulos:
         verdict = np.full(len(o), "within")
         flags = (Flag("within", RANGE, RANGE_LIMIT, tuple(range(len(o)))),)
         return Movement(
-            *section_tensors(derivatives, self.tunnel.normal), verdict, flags
+            *section_tensors(derivatives, self.tunnel.normal),
+            verdict,
+            flags,
+            horizontal_given=np.ones(len(o), dtype=bool),
+            horizontal_directions=np.array([[*self.tunnel.normal, 0.0]]),
         )
 
     def _section_derivatives(self, o: FloatArray, z: FloatArray) -> SectionDerivatives:

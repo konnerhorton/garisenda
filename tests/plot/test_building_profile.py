@@ -4,6 +4,7 @@ import matplotlib as mpl
 import matplotlib.pyplot as plt
 import numpy as np
 import pytest
+from doubles import assert_drawn_as_with_the_method, not_given_notes
 
 import garisenda as gs
 from garisenda.plot._display import one_in
@@ -461,3 +462,37 @@ def test_the_last_band_accepted(make_building_check):
     assert note.get_text() == "acceptable: category 4 to 5, no upper limit"
     assert texts(axs[4], "check:damage_category")
     plt.close(fig)
+
+
+# horizontal-movement spec, AC 14: without horizontal movement the horizontal
+# strain panel and the tensile strains by zone draw nothing, and say so; every
+# other panel draws as with the method.
+
+
+def test_without_horizontal_movement(make_building_check):
+    without = make_building_check(horizontal_movement=None)
+    method = make_building_check()
+    fig, axs = gs.plot.profile(without)
+    other, expected = gs.plot.profile(method)
+    zones = method.zones["zone"].tolist()
+    missing = {(3, "along_strain")}
+    missing |= {(3, f"horizontal_strain:zone_{zone}") for zone in zones}
+    missing |= {
+        (4, f"{column}:zone_{zone}")
+        for column in ("total_bending_strain", "total_diagonal_strain")
+        for zone in zones
+    }
+    missing |= {(4, "check:damage_category")}
+    assert_drawn_as_with_the_method(axs, expected, missing)
+    notes = [not_given_notes(ax) for ax in axs]
+    not_determined = "Not determined: horizontal movement not given"
+    assert notes == [
+        {},
+        {},
+        {},
+        {"not_given:horizontal_strain": not_determined},
+        {"not_given:tensile_strain": not_determined},
+    ]
+    assert not texts(axs[4], "check:damage_category")
+    plt.close(fig)
+    plt.close(other)

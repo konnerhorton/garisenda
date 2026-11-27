@@ -44,6 +44,7 @@ def sweep(
             trough = gs.sources.transverse_surface_trough(
                 tunnel, volume_loss=volume_loss,
                 trough_width_parameter=trough_width_parameter,
+                horizontal_movement=gs.sources.toward_axis(),
             )
             utility = gs.utilities.perpendicular_utility(trough.tunnel, ...)
             return gs.movement_profile(utility, trough, spacing=1 * gs.units.m)
@@ -60,7 +61,8 @@ def sweep(
 
         def twins(south_volume_loss):
             south_trough = gs.sources.transverse_surface_trough(
-                south, volume_loss=south_volume_loss, trough_width_parameter=0.5
+                south, volume_loss=south_volume_loss, trough_width_parameter=0.5,
+                horizontal_movement=gs.sources.toward_axis(),
             )
             source = gs.superpose(north=north_trough, south=south_trough)
             return gs.movement_profile(utility, source, spacing=1 * gs.units.m)

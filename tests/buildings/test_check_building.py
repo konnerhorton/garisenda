@@ -47,6 +47,7 @@ def trough_at_depth(volume_loss=1 * u.percent):
         tunnel(),
         volume_loss=volume_loss,
         trough_width=linear_width_double(0.5),
+        horizontal_movement=gs.sources.constant_volume(),
     )
 
 
@@ -263,7 +264,10 @@ def twins(separation):
     source = gs.superpose(
         **{
             name: gs.sources.transverse_surface_trough(
-                reference, volume_loss=1 * u.percent, trough_width_parameter=0.5
+                reference,
+                volume_loss=1 * u.percent,
+                trough_width_parameter=0.5,
+                horizontal_movement=gs.sources.toward_axis(),
             )
             for name, reference in (("north", north), ("south", south))
         }
@@ -427,7 +431,10 @@ def jones_tunnel():
 
 def jones_trough():
     return gs.sources.transverse_surface_trough(
-        jones_tunnel(), volume_loss=1.5 * u.percent, trough_width_parameter=0.5
+        jones_tunnel(),
+        volume_loss=1.5 * u.percent,
+        trough_width_parameter=0.5,
+        horizontal_movement=gs.sources.toward_axis(),
     )
 
 
@@ -875,10 +882,16 @@ def test_the_shallower_tunnel_governs_the_depth_limit():
     width = linear_width_double(0.5)
     source = gs.superpose(
         deep=gs.sources.transverse_trough(
-            deep, volume_loss=1 * u.percent, trough_width=width
+            deep,
+            volume_loss=1 * u.percent,
+            trough_width=width,
+            horizontal_movement=gs.sources.constant_volume(),
         ),
         shallow=gs.sources.transverse_trough(
-            shallow, volume_loss=1 * u.percent, trough_width=width
+            shallow,
+            volume_loss=1 * u.percent,
+            trough_width=width,
+            horizontal_movement=gs.sources.constant_volume(),
         ),
     )
     result = check(wall(-30, 60, reference=deep, depth=3.0), source)
@@ -943,3 +956,69 @@ def test_a_check_keeps_the_categories_passed():
     result = check(wall(-30, 30), trough_at_depth(), "BW", category_limits=preset)
     assert result.categories is preset.value
     assert "categories" not in result.to_dict()
+
+
+# horizontal-movement spec, AC 11: Jones (2022)'s geometry without horizontal
+# movement, against the same trough with its method (toward the axis).
+
+
+def jones_trough_with(horizontal_movement):
+    return gs.sources.transverse_surface_trough(
+        jones_tunnel(),
+        volume_loss=1.5 * u.percent,
+        trough_width_parameter=0.5,
+        horizontal_movement=horizontal_movement,
+    )
+
+
+@pytest.mark.parametrize("beam", BEAMS)
+def test_case_j_without_horizontal_movement(beam):
+    building = jones_wall(-25, 6.5)
+    without = check(building, jones_trough_with(None), beam)
+    method = check(building, jones_trough_with(gs.sources.toward_axis()), beam)
+
+    for name in ("settlement", "slope"):
+        for column in ("value", "utilization", "governing_distance"):
+            assert checks(without).loc[name, column] == pytest.approx(
+                checks(method).loc[name, column], rel=1e-12
+            ), (name, column)
+        assert checks(without).loc[name, "passes"] == checks(method).loc[name, "passes"]
+
+    zones, expected = without.zones, method.zones
+    assert zones["mode"].tolist() == expected["mode"].tolist()
+    for column in (
+        "start",
+        "end",
+        "length",
+        "deflection",
+        "deflection_distance",
+        "deflection_ratio",
+        "bending_strain",
+        "diagonal_strain",
+    ):
+        np.testing.assert_allclose(
+            zones[column], expected[column], rtol=1e-12, atol=0, err_msg=column
+        )
+    for column in (
+        "horizontal_strain",
+        "total_bending_strain",
+        "total_diagonal_strain",
+        "tensile_strain",
+    ):
+        assert zones[column].isna().all(), column
+    for column in ("governed_by", "category", "label", "severity"):
+        assert zones[column].isna().all(), column
+
+    table = checks(without)
+    for name in ("zone_1", "zone_2", "damage_category"):
+        assert math.isnan(table.loc[name, "value"]), name
+        assert math.isnan(table.loc[name, "utilization"]), name
+        assert table.loc[name, "passes"] is pd.NA, name
+        assert table.loc[name, "category"] is pd.NA, name
+    assert table.loc["damage_category", "zone"] is pd.NA
+
+    (flag,) = [f for f in without.warnings if f.reason.startswith("Not determined")]
+    assert flag.verdict == "within"
+    assert "horizontal_strain" in flag.reason
+    assert not any(f.reason.startswith("Not determined") for f in method.warnings)
+    assert without.validity == method.validity

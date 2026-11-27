@@ -26,7 +26,10 @@ def north_tunnel(**changes):
 
 def trough(tunnel, volume_loss=1.0, k=0.5):
     return gs.sources.transverse_surface_trough(
-        tunnel, volume_loss=volume_loss * u.percent, trough_width_parameter=k
+        tunnel,
+        volume_loss=volume_loss * u.percent,
+        trough_width_parameter=k,
+        horizontal_movement=gs.sources.toward_axis(),
     )
 
 
@@ -170,7 +173,11 @@ def test_case_c_records():
         assert tolerance.kind == "constant or setting"
         assert "volume_loss" not in records
     names = [entry.name for entry in source.method]
-    assert names == ["Transverse Gaussian surface trough", "Superposition"]
+    assert names == [
+        "Transverse Gaussian surface trough",
+        "Horizontal movement, toward the axis (O'Reilly & New 1982)",
+        "Superposition",
+    ]
     assert source.method[-1] == METHOD
     assert len(source.assumptions) == len(set(source.assumptions))
     assert source.assumptions[-1] == ASSUMPTION
@@ -362,11 +369,13 @@ def mixed():
             north,
             volume_loss=1 * u.percent,
             trough_width=gs.sources.mair_trough_width(),
+            horizontal_movement=gs.sources.constant_volume(),
         ),
         south=gs.sources.transverse_trough(
             south,
             volume_loss=1.5 * u.percent,
             trough_width=linear_width_double(0.4),
+            horizontal_movement=gs.sources.constant_volume(),
         ),
     )
 
@@ -430,9 +439,13 @@ def oteo_pair(other):
             trough_width=gs.sources.oteo_trough_width(
                 trough_width_parameter=0.5, depth_volume_ratio=0.9
             ),
+            horizontal_movement=gs.sources.constant_volume(),
         ),
         south=gs.sources.transverse_trough(
-            south, volume_loss=1.5 * u.percent, trough_width=other
+            south,
+            volume_loss=1.5 * u.percent,
+            trough_width=other,
+            horizontal_movement=gs.sources.constant_volume(),
         ),
     )
 
@@ -456,11 +469,13 @@ def test_oteo_troughs_at_depth_sum(case):
                 north,
                 volume_loss=1 * u.percent,
                 trough_width=gs.sources.mair_trough_width(),
+                horizontal_movement=gs.sources.constant_volume(),
             ),
             south=gs.sources.transverse_trough(
                 south,
                 volume_loss=1.5 * u.percent,
                 trough_width=gs.sources.mair_trough_width(),
+                horizontal_movement=gs.sources.constant_volume(),
             ),
         )
     else:
@@ -517,6 +532,7 @@ def gaussian_troughs(tunnel):
             tunnel,
             volume_loss=1 * u.percent,
             trough_width=gs.sources.mair_trough_width(),
+            horizontal_movement=gs.sources.constant_volume(),
         ),
     }
 
@@ -558,3 +574,75 @@ def test_two_loganathan_poulos_sources_add():
             getattr(total, name), getattr(a, name) + getattr(b, name), rtol=1e-14
         )
     assert ASSUMPTION in both.assumptions
+
+
+# horizontal-movement spec, AC 7 (the source's part): one source without it.
+
+
+def twins_one_without(at_depth=False):
+    north = north_tunnel()
+    south = north.parallel(offset=15.0, diameter=6.0, axis_depth=30.0)
+    if at_depth:
+
+        def make(tunnel, horizontal_movement):
+            return gs.sources.transverse_trough(
+                tunnel,
+                volume_loss=1 * u.percent,
+                trough_width=gs.sources.mair_trough_width(),
+                horizontal_movement=horizontal_movement,
+            )
+
+        method = gs.sources.constant_volume()
+    else:
+
+        def make(tunnel, horizontal_movement):
+            return gs.sources.transverse_surface_trough(
+                tunnel,
+                volume_loss=1 * u.percent,
+                trough_width_parameter=0.5,
+                horizontal_movement=horizontal_movement,
+            )
+
+        method = gs.sources.toward_axis()
+    return (
+        gs.superpose(north=make(north, method), south=make(south, None)),
+        make(north, method),
+        make(south, None),
+    )
+
+
+@pytest.mark.parametrize("at_depth", [False, True])
+def test_one_source_without_horizontal_movement(at_depth):
+    source, north, south = twins_one_without(at_depth)
+    x = np.linspace(-30, 45, 31)
+    y = np.full_like(x, 4.0)
+    depth = np.full_like(x, 2.0 if at_depth else 0.0)
+    movement = source.evaluate(x=x, y=y, depth=depth)
+    parts = [part.evaluate(x=x, y=y, depth=depth) for part in (north, south)]
+    for field in ("displacement", "gradient", "hessian", "third_derivative"):
+        array = getattr(movement, field)
+        assert np.isnan(array[:, :2]).all()
+        np.testing.assert_array_equal(
+            array[:, 2], getattr(parts[0], field)[:, 2] + getattr(parts[1], field)[:, 2]
+        )
+    assert not movement.horizontal_given.any()
+    np.testing.assert_array_equal(
+        movement.horizontal_directions, [[*north.tunnel.normal, 0.0]]
+    )
+    (flag,) = [flag for flag in movement.flags if "not given" in flag.reason]
+    assert flag.source == "south"
+    assert flag.points == tuple(range(x.size))
+
+
+def test_both_with_methods_unchanged():
+    source = case_a()
+    x = np.linspace(-30, 45, 31)
+    y, depth = np.zeros_like(x), np.zeros_like(x)
+    movement = source.evaluate(x=x, y=y, depth=depth)
+    parts = [part.evaluate(x=x, y=y, depth=depth) for part in source.sources.values()]
+    for field in ("displacement", "gradient", "hessian", "third_derivative"):
+        np.testing.assert_array_equal(
+            getattr(movement, field),
+            np.sum([getattr(part, field) for part in parts], axis=0),
+        )
+    assert movement.horizontal_given.all()

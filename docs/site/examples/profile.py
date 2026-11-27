@@ -9,7 +9,10 @@ tunnel = gs.sources.IdealizedTunnel(
     axis_depth=20.0 * u.m,
 )
 trough = gs.sources.transverse_surface_trough(
-    tunnel, volume_loss=1.0 * u.percent, trough_width_parameter=0.5
+    tunnel,
+    volume_loss=1.0 * u.percent,
+    trough_width_parameter=0.5,
+    horizontal_movement=gs.sources.toward_axis(),
 )
 gas_main = gs.utilities.perpendicular_utility(
     tunnel,
@@ -43,6 +46,7 @@ at_depth = gs.sources.transverse_trough(
     tunnel,
     volume_loss=1.5 * u.percent,
     trough_width=gs.sources.mair_trough_width(),
+    horizontal_movement=gs.sources.constant_volume(),
 )
 limits = gs.presets.preliminary_assessment_limits()
 check = gs.check_building(

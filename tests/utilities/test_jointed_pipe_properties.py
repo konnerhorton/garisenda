@@ -26,6 +26,7 @@ def trough():
         tunnel,
         volume_loss=1 * u.percent,
         trough_width=linear_width_double(0.5),
+        horizontal_movement=gs.sources.constant_volume(),
     )
 
 

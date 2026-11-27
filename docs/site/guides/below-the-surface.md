@@ -28,10 +28,38 @@ The result records the method by name in `trough_width` (`"Mair et al. (1993), c
 
 ## Horizontal movement
 
-garisenda assumes the ground's volume doesn't change as it moves, as for undrained clay. Below the surface the trough's volume doesn't change with depth, by any of the methods, so once the settlement is known at every depth that assumption fixes the horizontal movement: it isn't a separate choice. It is u = −c₁ (o/i) S, where c₁ is how fast the width narrows with depth in i(z) above.
+The settlement trough doesn't give the horizontal movement by itself: that needs an assumption about how the ground moves, and the checks depend on it (a pipe's axial strain and joint pullout, a building's horizontal strain). So it is a method you name, `horizontal_movement`, required for both Gaussian troughs, with no default. The result records it by name and gives its equations, source and assumptions.
 
-- With **Mair's method**, c₁ = 0.325, and the movement points at a point 0.175 z₀/0.325 below the axis (Taylor 1995). At the surface, its settlement is the surface trough's with k = 0.5, but its horizontal movement is 0.325/0.5 = 65 % of the surface trough's, which points at the axis (Mair & Taylor 1997).
-- With **Oteo's methods**, the movement points at the invert, u = −o S/(z_i − z). Oteo et al. give no horizontal movement: this is garisenda's derivation, from constant volume, and the result's method and assumptions say so. At the surface it is z₀/z_i of the surface trough's. In sands, vectors toward a point on the centerline may underestimate horizontal movement near the edge of the trough (Mair & Taylor 1997); the assumptions say that too.
+- **`gs.sources.constant_volume()`**, for `transverse_trough` and any width method. The ground's volume doesn't change as it moves, as for undrained clay. Below the surface the trough's volume doesn't change with depth either, so the settlement at every depth fixes the horizontal movement: u = −c₁ (o/i) S, where c₁ is how fast the width narrows with depth in i(z) above.
+    - With **Mair's width**, c₁ = 0.325, and the movement points at a point 0.175 z₀/0.325 below the axis (Taylor 1995). At the surface, its settlement is the surface trough's with k = 0.5, but its horizontal movement is 0.325/0.5 = 65 % of the surface trough's toward the axis (Mair & Taylor 1997).
+    - With **Oteo's widths**, the movement points at the invert, u = −o S/(z_i − z). Oteo et al. give no horizontal movement: this is garisenda's derivation, from constant volume, and the result's method and assumptions say so. At the surface it is z₀/z_i of the surface trough's.
+- **`gs.sources.toward_axis()`**, for `transverse_surface_trough`: each point moves toward the tunnel's axis, u = (o/z₀) S in size (O'Reilly & New 1982, not yet verified against the source). It needs nothing but the surface's settlement. `constant_volume()` can't be given to the surface trough, which has no change with depth for it to work from, and `toward_axis()` can't be given to `transverse_trough`.
+- **`None`**, for either trough: no horizontal movement, settlement only. Use it when you don't trust any method on offer, such as the derivation for Oteo's widths, and still want the checks that don't need it. The profile's values that depend on horizontal movement are NaN, never zero, and every station is flagged *within* with the reason: it isn't a validity limit. A check that needs them isn't determined: its value is NaN and `passes` NA, never a pass. See [what each check does without it](#without-horizontal-movement).
+
+In sands, movement toward a point on the centerline, by either method, may underestimate horizontal movement near the edge of the trough (Mair & Taylor 1997); the methods' assumptions say so. Bracegirdle et al. (1996) give horizontal movement at depth toward the axis with Mair's width. It isn't offered yet: its equation hasn't been read from a clean copy of the paper. When it is, it will be another method for `transverse_trough`, and no call written today will change.
+
+### Without horizontal movement
+
+Which of the profile's values are NaN depends on how the asset lies, since a direction across the tunnel can show up in any of its components:
+
+| Asset | `along` and its strains | `vertical`, its slope and curvature | `lateral`, its slope and curvature |
+|---|---|---|---|
+| Level, square to the tunnel | NaN | given | given (zero) |
+| Level, oblique | NaN | given | NaN |
+| Level, parallel to the tunnel | given (zero) | given | NaN |
+| Square to the tunnel, changing depth | NaN | NaN | given (zero) |
+
+On a pipe on a grade, the direction across it in the vertical plane tilts toward the tunnel, so its vertical movement takes part of the horizontal one: such a pipe has no determined bending without horizontal movement. A building's wall is level, so only its along values are affected.
+
+The checks:
+
+- **A continuous pipe:** axial tension and compression, and the combined tensile and compressive strains, aren't determined; bending and the radius of curvature are, where the resultant curvature is given.
+- **A jointed pipe:** joint pullout isn't determined, and the joint opening and closure are NaN; joint rotation is determined where the rotation is given.
+- **A building:** Stage 1, the zones, Δ, Δ/L and the beam's bending and diagonal strains are given; each zone's horizontal strain, total strains and tensile strain are NaN, and no damage category is reported. Every zone check and `damage_category` is NaN with `passes` NA.
+
+A check is undetermined if any station in its range lacks a value it needs, since the peak could be at that station. Each check adds a flag naming the checks that aren't determined and why, and the figures say "Not given" or "Not determined" in the panels they leave empty.
+
+With several tunnels, the superposition gives horizontal movement only where every tunnel's source does: a sum that left one out would understate it. The flag names the source that lacks it.
 
 ## Ranges
 
@@ -59,7 +87,7 @@ A preset's source and caveat go into the result's assumptions. See [`gs.sources.
 
 **Range.** The paper states no range of depth, ground loss or H/D. Every point outside the bore is *within*, with one flag giving the range of the paper's five cases (H/D from 1.25 to 7.10, ε₀ from 0.8 % to 13.7 %). The method is less satisfactory for layered and sandy ground than for uniform clay, and the assumptions say so. A point inside the bore raises, as does a point above the ground surface.
 
-**Below the invert** the settlement is negative: the ground heaves, as the paper's Eq. 10 gives. **The horizontal movement** is the paper's Eq. 12 as published, toward the axis, not derived from the settlement as for the Gaussian troughs above.
+**Below the invert** the settlement is negative: the ground heaves, as the paper's Eq. 10 gives. **The horizontal movement** is the paper's Eq. 12 as published, toward the axis. It comes with the elastic solution, so it isn't a choice and the source takes no `horizontal_movement`: pairing the solution's settlement with another horizontal movement would mix two fields it wasn't derived with.
 
 **Don't mix it with the Gaussian troughs.** `gs.superpose` refuses a Loganathan & Poulos source alongside a `transverse_trough` or `transverse_surface_trough`, since their ground-loss inputs mean different things. Use the same kind of source for every tunnel.
 

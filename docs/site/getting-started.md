@@ -20,9 +20,11 @@ The transverse surface trough is Gaussian: with i = k z₀ the [trough width](co
 S_{max} = \frac{V_L A}{\sqrt{2\pi}\, i}, \qquad S(o) = S_{max} \exp\left(-\frac{o^2}{2 i^2}\right)
 \]
 
-where o is the offset from the tunnel axis. Horizontal movement is toward the axis, (o / z₀) S(o). The equations are on [`transverse_surface_trough`](reference/sources.md#garisenda.sources.transverse_surface_trough).
+where o is the offset from the tunnel axis. The equations are on [`transverse_surface_trough`](reference/sources.md#garisenda.sources.transverse_surface_trough).
 
-The volume loss and k are **design judgments**, so they have no defaults: leave one out and garisenda says what it depends on and how to set it. A volume loss must be a quantity (`1.0 * u.percent`), because 0.5 could mean 0.5 % or 50 %.
+The trough gives settlement only. Its horizontal movement needs an assumption of its own, `horizontal_movement`: here `gs.sources.toward_axis()`, each point moving toward the tunnel's axis, by (o / z₀) S(o). `None` gives no horizontal movement: the checks that need it, such as a pipe's axial strain, are then not determined rather than taken as zero. [Below the surface](guides/below-the-surface.md#horizontal-movement) covers the choice.
+
+The volume loss, k and the horizontal movement method are **design judgments**, so they have no defaults: leave one out and garisenda says what it depends on and how to set it. A volume loss must be a quantity (`1.0 * u.percent`), because 0.5 could mean 0.5 % or 50 %.
 
 !!! warning "The trough's sources aren't verified yet"
     The method is cited to Peck (1969) for the Gaussian form and to O'Reilly & New (1982) for the trough width, the volume relation and horizontal movement, but the citations haven't yet been checked against the sources themselves. Until they are, no validity range is checked for k, volume loss or cover, and the result says so in its assumptions. Treat results as trials of the library, not as design values.

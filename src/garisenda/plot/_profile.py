@@ -24,6 +24,8 @@ from garisenda.plot._panel import (
     draw_limits,
     mark,
     mark_checks,
+    note_not_given,
+    panel_id,
 )
 from garisenda.plot._style import style
 from garisenda.sources._superposition import (
@@ -35,6 +37,9 @@ from garisenda.sources._tunnel import IdealizedTunnel
 
 SHADE = {"marginal": "#f6d58e", "outside": "#f2a7a0"}
 """The fill of stations that aren't within, by verdict."""
+
+FLAT = 1e-9
+"""A panel's data range below which it is one level, in display units."""
 
 CHECK_ANALYSIS = "continuous_pipe_check"
 """The analysis drawn in six panels."""
@@ -319,6 +324,13 @@ def profile(
     nothing flagged goes unmarked. For a utility built from station
     and offset, a top axis gives the offset from the tunnel axis.
 
+    A source given ``horizontal_movement=None`` gives no horizontal movement:
+    a line whose values are NaN at every station for that reason isn't drawn,
+    and its panel says so, "Not given" for the movement itself and "Not
+    determined" for a strain that needs it (axial and combined strain, a
+    joint's opening, a building's horizontal strain and its tensile strains by
+    zone). Every other line is drawn as with a method.
+
     The figure draws the result's values and never recalculates them.
 
     Parameters
@@ -365,7 +377,7 @@ def profile(
         length = display.factor("length")
         distance = values["distance"].to_numpy(dtype=np.float64) * length
         for spec, ax in zip(specs, panels, strict=True):
-            _draw_lines(ax, spec, values, distance, display)
+            _draw_lines(ax, spec, result, distance, display)
             ax.axhline(0.0, color="0.4", linewidth=0.6, zorder=1)
             ax.set_ylabel(display.label(spec.title, spec.kind))
             ax.set_title(spec.convention, loc="right", fontsize=7, color="0.35")
@@ -376,6 +388,7 @@ def profile(
             _mark_governing(ax, spec, result, display)
             mark_checks(ax, spec, result, display)
             _mark_closure(ax, spec, values, distance, display)
+            _unscale_flat(ax)
             if spec.down:
                 ax.invert_yaxis()
         if result.analysis == BUILDING_ANALYSIS:
@@ -419,15 +432,24 @@ def _title(result: Result, display: DisplayUnits) -> str:
 def _draw_lines(
     ax: Axes,
     spec: Panel,
-    values: pd.DataFrame,
+    result: Result,
     distance: FloatArray,
     display: DisplayUnits,
 ) -> None:
-    """Draw a panel's analytical lines, and their discrete ones dashed."""
+    """Draw a panel's analytical lines, and their discrete ones dashed.
+
+    A line whose values are NaN at every station isn't given (no horizontal
+    movement) or isn't determined from what is: it isn't drawn, and a note
+    says so.
+    """
+    values = result.values
     factor = display.factor(spec.kind)
     dashed = False
-    for column, label, color in spec.lines:
-        if column not in values:
+    missing: list[tuple[str, str]] = []
+    present = [line for line in spec.lines if line[0] in values]
+    for column, label, color in present:
+        if values[column].isna().all():
+            missing.append((column, label))
             continue
         ax.plot(
             distance,
@@ -451,11 +473,20 @@ def _draw_lines(
             gid=discrete,
         )
         dashed = True
+    if missing:
+        note_not_given(
+            ax,
+            result,
+            panel_id(spec.title),
+            missing,
+            every=len(missing) == len(present),
+        )
     handles, labels = ax.get_legend_handles_labels()
     if dashed:
         handles.append(Line2D([], [], color="0.3", linewidth=1.0, linestyle=DASHED))
         labels.append("Discrete")
-    if len(handles) > 1:
+    # A lone line is named too when the panel's others aren't given.
+    if len(handles) > 1 or (handles and missing):
         # Above the panel, left, clear of the lines and the limits' labels.
         ax.legend(
             handles,
@@ -533,6 +564,19 @@ def _shade(ax: Axes, values: pd.DataFrame, distance: FloatArray) -> None:
                 )
             else:
                 ax.axvline(distance[first], color=color, linewidth=2, gid=name)
+
+
+def _unscale_flat(ax: Axes) -> None:
+    """Give a panel whose data is all one level, such as zero, a readable range.
+
+    On axes sharing x, matplotlib scales a flat line's y axis to rounding
+    noise (1e-17), as when the only line left is a lateral movement of exactly
+    zero. Such a panel gets the range an empty one has, +-0.055 about the level.
+    """
+    low, high = ax.dataLim.intervaly
+    if np.isfinite(low) and np.isfinite(high) and high - low < FLAT:
+        middle = 0.5 * (low + high)
+        ax.set_ylim(middle - 0.055, middle + 0.055)
 
 
 def _critical_ticks(ax: Axes, values: pd.DataFrame, distance: FloatArray) -> None:

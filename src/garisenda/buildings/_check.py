@@ -7,9 +7,20 @@ from fractions import Fraction
 from typing import Any
 
 import numpy as np
-import numpy.typing as npt
 import pandas as pd
 
+from garisenda._checks import (
+    TIE,
+    Along,
+    FloatArray,
+    add_stations,
+    along_line,
+    check_utilization,
+    extreme,
+    read_interaction,
+    read_limit,
+    read_profile,
+)
 from garisenda._inputs import (
     InputRecord,
     Sourced,
@@ -32,26 +43,13 @@ from garisenda.buildings._building import Building
 from garisenda.buildings._categories import Band, DamageCategories
 from garisenda.buildings._cutoff import NoCutoff, TroughWidthCutoff
 from garisenda.profile._movement_profile import MERGE_TOLERANCE, profile_rows
-from garisenda.sources._critical import find_zeros
+from garisenda.sources._critical import find_zeros, largest_displacement
 from garisenda.sources._movement import Flag, MethodRecord, Source, worst
 from garisenda.sources._superposition import Superposition, tunnels
 from garisenda.sources._transverse_trough import (
     CRITICAL_DISTANCE_SAMPLING,
     CRITICAL_DISTANCE_TOLERANCE,
 )
-from garisenda.utilities._continuous_pipe import (
-    TIE,
-    Along,
-    _add_stations,
-    _read_interaction,
-    _read_limit,
-    _read_profile,
-    _utilization,
-    along_line,
-    extreme,
-)
-
-FloatArray = npt.NDArray[np.float64]
 
 DEFLECTION_TOLERANCE = 1e-9
 """The length in m to which each zone's Delta is located."""
@@ -319,6 +317,17 @@ def check_building(
         ``warnings`` are the profile's, the depth flag, and the no-zone flag
         when there is no zone; ``validity`` is the worst of them.
 
+        Where the source gives no horizontal movement (a trough made with
+        ``horizontal_movement=None``), eps_h isn't given, and it is never
+        taken as zero: each zone's ``horizontal_strain``,
+        ``total_bending_strain``, ``total_diagonal_strain`` and
+        ``tensile_strain`` are NaN and its ``governed_by``, ``category``,
+        ``label`` and ``severity`` NA; every zone check and
+        ``damage_category`` has value and utilization NaN and ``passes``,
+        ``zone`` and ``category`` NA. Stage 1, the zones, Delta, Delta/L and
+        the bending and diagonal strains are unchanged, and a ``"within"``
+        flag says what isn't determined.
+
     Raises
     ------
     TypeError
@@ -337,7 +346,7 @@ def check_building(
     0.3, compressive eps_h is used with its sign, movement across the wall
     isn't assessed, and Stage 1 is taken at foundation level along the wall.
     """
-    building, source = _read_profile(profile, "check_building", Building)
+    building, source = read_profile(profile, "check_building", Building)
     beam, beam_record = record_method(
         "beam_method",
         beam_method,
@@ -359,12 +368,12 @@ def check_building(
         )
     categories, categories_record = _read_categories(category_limits)
     cut, cutoff_record = _read_cutoff(cutoff)
-    settlement, settlement_record = _read_limit(
+    settlement, settlement_record = read_limit(
         "settlement_limit", settlement_limit, unit="m", plain_number="read as SI"
     )
-    slope, slope_record = _read_limit("slope_limit", slope_limit)
+    slope, slope_record = read_limit("slope_limit", slope_limit)
     acceptable, acceptable_record = _read_acceptable(acceptable_category, categories)
-    interaction_record = _read_interaction(interaction, "wall")
+    interaction_record = read_interaction(interaction, "wall")
     _, poisson_record = record(
         "poisson_ratio",
         POISSON_RATIO,
@@ -382,7 +391,7 @@ def check_building(
         for zone in zones
         if math.isfinite(zone.deflection_distance)
     ]
-    distance, is_critical = _add_stations(
+    distance, is_critical = add_stations(
         profile.values["distance"].to_numpy(dtype=np.float64),
         profile.values["critical"].to_numpy(dtype=bool),
         np.array(stations, dtype=np.float64),
@@ -391,6 +400,7 @@ def check_building(
     values = _with_zones(values, zones)
     added = (
         *_no_zone_flag(cut, len(values), zones),
+        *_undetermined_flag(values, zones),
         *_depth_flags(building, source, len(values)),
     )
     flags = (*flags, *added)
@@ -526,9 +536,10 @@ def _zones(line: Along, low: float, high: float) -> list[Zone]:
     step = CRITICAL_DISTANCE_SAMPLING * line.feature
     samples = low + np.linspace(0.0, span, max(math.ceil(span / step), 1) + 1)
     sampled, displacement = line.derivatives(samples)
-    largest = float(np.max(np.linalg.norm(displacement, axis=1)))
-    # The scale find_critical_distances sets for a second derivative.
-    scale = max(float(np.max(np.abs(sampled[:, 1, 1]))), largest / line.feature**2)
+    # The scale find_critical_distances sets for a second derivative, from
+    # the given components only (the along one may not be).
+    size = largest_displacement(displacement)
+    scale = max(float(np.max(np.abs(sampled[:, 1, 1]))), size / line.feature**2)
 
     def curvature(distance: FloatArray) -> FloatArray:
         result: FloatArray = line.derivatives(low + distance)[0][:, 1, 1:2]
@@ -554,10 +565,9 @@ def _zones(line: Along, low: float, high: float) -> list[Zone]:
 
 def _zone(line: Along, number: int, start: float, end: float) -> Zone:
     """Return a zone's chord, Delta and eps_h, by root-finding on w' - chord slope."""
-    a, v, _ = line.directions
     length = end - start
     _, ends = line.derivatives(np.array([start, end]))
-    settlement, along = ends @ v, ends @ a
+    along, settlement = ends[:, 0], ends[:, 1]
     slope = float(settlement[1] - settlement[0]) / length
     horizontal = float(along[1] - along[0]) / length
 
@@ -568,7 +578,7 @@ def _zone(line: Along, number: int, start: float, end: float) -> Zone:
     step = CRITICAL_DISTANCE_SAMPLING * line.feature
     samples = start + np.linspace(0.0, length, max(math.ceil(length / step), 1) + 1)
     sampled, displacement = line.derivatives(samples)
-    largest = float(np.max(np.abs(displacement @ v)))
+    largest = float(np.max(np.abs(displacement[:, 1])))
     scale = max(float(np.max(np.abs(sampled[:, 0, 1] - slope))), largest / line.feature)
     found = start + find_zeros(
         departure,
@@ -580,7 +590,7 @@ def _zone(line: Along, number: int, start: float, end: float) -> Zone:
     chord = (float(settlement[0]), slope)
     if found.size:
         _, at = line.derivatives(found)
-        deflection = at @ v - (chord[0] + slope * (found - start))
+        deflection = at[:, 1] - (chord[0] + slope * (found - start))
         index = int(np.argmax(np.abs(deflection)))
         signed, where = float(deflection[index]), float(found[index])
     else:
@@ -630,6 +640,27 @@ def _no_zone_flag(
             "wall.",
             f"cut-off: {cut.name}",
             tuple(range(rows)),
+        )
+    ]
+
+
+def _undetermined_flag(values: pd.DataFrame, zones: list[Zone]) -> list[Flag]:
+    """Flag the zones whose horizontal strain isn't given, and what that leaves."""
+    if not any(math.isnan(zone.horizontal_strain) for zone in zones):
+        return []
+    rows = values["zone"].notna().to_numpy() & values["along"].isna().to_numpy()
+    return [
+        Flag(
+            "within",
+            "Not determined: each zone's horizontal_strain, and so its "
+            "total_bending_strain, total_diagonal_strain, tensile_strain and "
+            "damage category, the zone checks and damage_category, since the "
+            "movement along the wall isn't given (the source gives no "
+            "horizontal movement). They are NaN, with passes NA: a horizontal "
+            "strain isn't taken as zero. Stage 1, the zones, Delta, Delta/L "
+            "and the bending and diagonal strains are still reported.",
+            "the movement along the wall, given at every zone's ends",
+            tuple(int(index) for index in np.flatnonzero(rows)),
         )
     ]
 
@@ -737,10 +768,19 @@ def _zone_row(
         }
         bending = bending_strain(deflection_ratio, **common)
         diagonal = diagonal_strain(deflection_ratio, **common)
-    total_bending = total_bending_strain(bending, zone.horizontal_strain)
-    total_diagonal = total_diagonal_strain(diagonal, zone.horizontal_strain)
-    tensile = max(total_bending, total_diagonal)
-    band = categories.category(tensile)
+    if math.isnan(zone.horizontal_strain):
+        # Not given: the totals, the tensile strain and the category aren't
+        # determined. A NaN strain never reaches the categories, which would
+        # put it in the last band.
+        total_bending = total_diagonal = tensile = math.nan
+        governed_by: str | None = None
+        band: Band | None = None
+    else:
+        total_bending = total_bending_strain(bending, zone.horizontal_strain)
+        total_diagonal = total_diagonal_strain(diagonal, zone.horizontal_strain)
+        tensile = max(total_bending, total_diagonal)
+        governed_by = "bending" if total_bending >= total_diagonal else "diagonal"
+        band = categories.category(tensile)
     return {
         "zone": zone.number,
         "mode": zone.mode,
@@ -756,10 +796,10 @@ def _zone_row(
         "total_bending_strain": total_bending,
         "total_diagonal_strain": total_diagonal,
         "tensile_strain": tensile,
-        "governed_by": "bending" if total_bending >= total_diagonal else "diagonal",
-        "category": band.number,
-        "label": band.label,
-        "severity": band.severity,
+        "governed_by": governed_by,
+        "category": None if band is None else band.number,
+        "label": None if band is None else band.label,
+        "severity": None if band is None else band.severity,
     }
 
 
@@ -777,7 +817,7 @@ def _stage_1(
         if name == "slope":
             found = np.abs(found)
         value, where = extreme(found, distance, 1)
-        utilization, passes = _utilization(value, limit, smallest=False)
+        utilization, passes = check_utilization(value, limit, smallest=False)
         rows.append(
             {
                 "check": name,
@@ -798,8 +838,8 @@ def _zone_checks(zone_rows: list[dict[str, Any]], limit: float) -> list[dict[str
     rows = []
     for zone in zone_rows:
         rows.append(_strain_check(f"zone_{zone['zone']}", zone, limit))
-    if not zone_rows:
-        utilization, passes = _utilization(
+    if not zone_rows or any(math.isnan(zone["tensile_strain"]) for zone in zone_rows):
+        utilization, passes = check_utilization(
             math.nan, limit, smallest=False, determined=False
         )
         rows.append(
@@ -826,7 +866,9 @@ def _zone_checks(zone_rows: list[dict[str, Any]], limit: float) -> list[dict[str
 
 def _strain_check(name: str, zone: dict[str, Any], limit: float) -> dict[str, Any]:
     value = float(zone["tensile_strain"])
-    utilization, passes = _utilization(value, limit, smallest=False)
+    utilization, passes = check_utilization(
+        value, limit, smallest=False, determined=not math.isnan(value)
+    )
     return {
         "check": name,
         "value": value,

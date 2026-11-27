@@ -1,40 +1,50 @@
 """Strain checks for a continuous pipe."""
 
 import math
-from collections.abc import Callable
-from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
-import numpy.typing as npt
 import pandas as pd
 
-from garisenda._asset import Asset, asset_name
-from garisenda._inputs import InputRecord, Sourced, judgments, preset_caveats, record
+from garisenda._checks import (
+    TIE,
+    FloatArray,
+    add_stations,
+    along_line,
+    check_utilization,
+    extreme,
+    interval_assumption,
+    read_interaction,
+    read_limits,
+    read_profile,
+    unlimited_assumption,
+)
+from garisenda._inputs import judgments, preset_caveats, record
 from garisenda._result import Result, checks_frame
-from garisenda._units import PlainNumber
-from garisenda.buildings._building import Building
 from garisenda.profile._movement_profile import (
     MERGE_TOLERANCE,
-    merge_stations,
     profile_rows,
 )
-from garisenda.sources._critical import _derivatives, _with_distances, find_zeros
-from garisenda.sources._movement import Flag, MethodRecord, Source, Verdict, worst
+from garisenda.sources._critical import (
+    _with_distances,
+    find_zeros,
+    largest,
+    largest_displacement,
+)
+from garisenda.sources._movement import (
+    Flag,
+    MethodRecord,
+    Source,
+    Verdict,
+    resolved,
+    worst,
+)
 from garisenda.sources._segment import directions
 from garisenda.sources._transverse_trough import (
     CRITICAL_DISTANCE_SAMPLING,
     CRITICAL_DISTANCE_TOLERANCE,
 )
 from garisenda.utilities._utility import Utility
-
-FloatArray = npt.NDArray[np.float64]
-
-TIE = 1e-9
-"""Relative difference within which two extremes are equal (as `Result.governing`)."""
-
-INTERACTIONS = ("greenfield",)
-"""The soil-structure interactions Phase 1 takes."""
 
 METHOD = MethodRecord(
     "Strain checks for a continuous pipe",
@@ -119,6 +129,25 @@ UNITS = {
     "tensile_strain": "dimensionless",
     "compressive_strain": "dimensionless",
     "radius_of_curvature": "m",
+}
+
+# The analytical columns each check needs at every station to be determined.
+NEEDS: dict[str, tuple[str, ...]] = {
+    "axial_tension": ("axial_strain",),
+    "axial_compression": ("axial_strain",),
+    "bending": ("resultant_curvature",),
+    "tensile_strain": ("axial_strain", "resultant_curvature"),
+    "compressive_strain": ("axial_strain", "resultant_curvature"),
+    "radius_of_curvature": ("resultant_curvature",),
+}
+
+# What each needed column is, for the flag naming undetermined checks.
+NEEDED_WORDS = {
+    "axial_strain": "axial strain",
+    "resultant_curvature": "the resultant curvature",
+    "along": "the movement along the pipe",
+    "vertical": "the vertical movement",
+    "lateral": "the lateral movement",
 }
 
 DISCRETE_UNITS = {
@@ -289,6 +318,20 @@ def check_continuous_pipe(
         validity and warnings are the recomputed profile's, plus a
         ``"within"`` flag naming the rows with no discrete value and why.
 
+        Where the source gives no horizontal movement (a trough made with
+        ``horizontal_movement=None``), the profile columns that depend on it
+        are NaN, and so are the values computed from them. A check is then
+        not determined if its analytical value is missing at any row, since
+        the extreme over the other rows could miss the peak: axial tension
+        and compression and the two combined strains where axial strain
+        isn't given, bending and radius where the resultant curvature isn't
+        (on a pipe that is oblique to a tunnel or changes depth). Such a
+        check has ``value``, its distances, ``analytical``, ``discrete`` and
+        ``utilization`` NaN, ``governed_by`` and ``passes`` NA, even with a
+        zero limit: not determined is never a pass. A further ``"within"``
+        flag names those checks and the rows lacking the values; the ends
+        flag covers only the rows within reach of an end.
+
     Raises
     ------
     TypeError
@@ -306,7 +349,7 @@ def check_continuous_pipe(
     outermost fiber, displacements and slopes are small, and axial strain
     never helps the combined strains.
     """
-    utility, source = _read_profile(profile, "check_continuous_pipe", Utility)
+    utility, source = read_profile(profile, "check_continuous_pipe", Utility)
     interval_m, interval_record = record(
         "interval",
         interval,
@@ -317,21 +360,21 @@ def check_continuous_pipe(
     interval_m = float(interval_m)
     if not (math.isfinite(interval_m) and interval_m > 0):
         raise ValueError(f"interval must be positive, not {interval_m} m.")
-    interaction_record = _read_interaction(interaction)
-    limits, limit_records = _read_limits(
+    interaction_record = read_interaction(interaction)
+    limits, limit_records = read_limits(
         tensile_strain_limit=tensile_strain_limit,
         compressive_strain_limit=compressive_strain_limit,
         bending_strain_limit=bending_strain_limit,
         radius_of_curvature_limit=radius_of_curvature_limit,
     )
-    values, flags, validity, checks = _barrel(
+    values, flags, validity, checks = barrel(
         profile, utility, source, interval_m, limits
     )
 
     assumptions = [
         *ASSUMPTIONS,
-        _interval_assumption(interval_m, f"an interval h = {interval_m:g} m"),
-        *_unlimited_assumption(limits),
+        interval_assumption(interval_m, f"an interval h = {interval_m:g} m"),
+        *unlimited_assumption(limits),
         *preset_caveats(
             interval,
             interaction,
@@ -361,81 +404,7 @@ def check_continuous_pipe(
     )
 
 
-def _read_profile[A: (Utility, Building)](
-    profile: object, check: str, asset_type: type[A]
-) -> tuple[A, Source]:
-    """Return a movement profile's asset and source, or raise `TypeError`.
-
-    The profile must run along an `asset_type`: a utility for the pipe
-    checks, a building for `check_building`.
-    """
-    if (
-        isinstance(profile, Result)
-        and profile.analysis == "movement_profile"
-        and isinstance(profile.asset, asset_type)
-        and profile.source is not None
-    ):
-        return profile.asset, profile.source
-    if isinstance(profile, Result):
-        what = f"a Result of {profile.analysis!r}"
-        if profile.asset is not None:
-            label, asset_id, _ = asset_name(profile.asset)
-            what += f" along {label.lower()} {asset_id!r}"
-    else:
-        what = type(profile).__name__
-    noun = asset_type.__name__.lower()
-    raise TypeError(
-        f"{check} needs a movement profile along a {noun}, the Result of "
-        f"gs.movement_profile({noun}, source, spacing=...), not {what}."
-    )
-
-
-def _read_interaction(interaction: object, asset: str = "pipe") -> InputRecord:
-    source = None
-    if isinstance(interaction, Sourced):
-        source = interaction.source
-        interaction = interaction.value
-    if interaction not in INTERACTIONS:
-        raise ValueError(
-            f'interaction must be "greenfield", not {interaction!r}: Phase 1 '
-            f"assesses the {asset} as following the ground."
-        )
-    return InputRecord("interaction", "greenfield", "design judgment", "name", source)
-
-
-def _read_limits(**given: object) -> tuple[dict[str, float], list[InputRecord]]:
-    """Return the strain and radius limits in SI (NaN for none) and their records."""
-    limits: dict[str, float] = {}
-    records: list[InputRecord] = []
-    for name, value in given.items():
-        limits[name], entry = _read_limit(name, value)
-        records.append(entry)
-    return limits, records
-
-
-def _interval_assumption(interval: float, what: str) -> str:
-    """Return the assumption sentence for discrete strain over `what`."""
-    return (
-        f"Discrete strain is computed over {what}, "
-        "centered on each station: axial strain from the movements at s +- h/2, "
-        "curvature in each plane from s - h, s and s + h (the second "
-        "difference), with the same small-slope approximation as the "
-        "analytical values. Stations closer to an end than that have none."
-    )
-
-
-def _unlimited_assumption(limits: dict[str, float]) -> list[str]:
-    """Return the assumption naming the checks with no limit, if any."""
-    unlimited = [name for name, limit in limits.items() if math.isnan(limit)]
-    if not unlimited:
-        return []
-    return [
-        f"No limit was given for {', '.join(unlimited)}: those checks are "
-        "reported without a utilization."
-    ]
-
-
-def _barrel(
+def barrel(
     profile: Result,
     utility: Utility,
     source: Source,
@@ -444,18 +413,21 @@ def _barrel(
     *,
     extra_peaks: FloatArray | None = None,
     ends_reason: str = "",
+    extra_needs: dict[str, tuple[str, ...]] | None = None,
 ) -> tuple[pd.DataFrame, tuple[Flag, ...], Verdict, pd.DataFrame]:
     """Return the barrel's values, flags, validity and six checks at `interval`.
 
     The rows are the profile's stations, the peaks `_peaks` finds and
     `extra_peaks`, all marked critical. `ends_reason` is added to the ends
-    flag's reason.
+    flag's reason. `extra_needs` names the caller's own checks and the
+    columns they need, so the flag naming undetermined checks covers them
+    too.
     """
     radius = utility.diameter / 2
     peaks = _peaks(utility, source, radius)
     if extra_peaks is not None:
         peaks = np.concatenate([peaks, extra_peaks])
-    distance, is_critical = _add_stations(
+    distance, is_critical = add_stations(
         profile.values["distance"].to_numpy(dtype=np.float64),
         profile.values["critical"].to_numpy(dtype=bool),
         peaks,
@@ -465,81 +437,60 @@ def _barrel(
     values = _with_discrete(values, utility, source, interval, radius)
     ends = _ends_flag(values, interval, ends_reason)
     checks = _checks(values, limits)
-    return values, (*flags, ends), worst([validity, ends.verdict]), checks
+    added = [ends]
+    undetermined = undetermined_flag(values, NEEDS | (extra_needs or {}))
+    if undetermined is not None:
+        added.append(undetermined)
+    verdict = worst([validity, *(flag.verdict for flag in added)])
+    return values, (*flags, *added), verdict, checks
 
 
-def _read_limit(
-    name: str,
-    value: object,
-    *,
-    unit: str | None = None,
-    plain_number: PlainNumber | None = None,
-) -> tuple[float, InputRecord]:
-    """Return a limit in SI (NaN for none) and its input record.
+def determined(values: pd.DataFrame, columns: tuple[str, ...]) -> bool:
+    """Return whether every station has a value in each of `columns`."""
+    return not bool(values[list(columns)].isna().to_numpy().any())
 
-    The unit is m, a plain number read as SI, for the radius limit, and
-    dimensionless, a plain number refused, for a strain limit, unless given.
+
+def undetermined_flag(
+    values: pd.DataFrame, needs: dict[str, tuple[str, ...]]
+) -> Flag | None:
+    """Flag the checks that a value missing at some station leaves undetermined.
+
+    `needs` maps each check to the columns it needs at every station. The
+    flag names the checks, grouped by what is missing, and covers the
+    stations where it is; None if every check is determined.
     """
-    source = None
-    unwrapped = value.value if isinstance(value, Sourced) else value
-    if unwrapped is None:
-        if isinstance(value, Sourced):
-            source = value.source
-        return math.nan, InputRecord(name, "none", "design judgment", "none", source)
-    is_radius = name == "radius_of_curvature_limit"
-    magnitude, entry = record(
-        name,
-        value,
-        kind="design judgment",
-        unit=unit or ("m" if is_radius else "dimensionless"),
-        plain_number=plain_number or ("read as SI" if is_radius else "refuse"),
-    )
-    limit = float(magnitude)
-    if not (math.isfinite(limit) and limit >= 0):
-        raise ValueError(
-            f"{name} must be zero or positive, or None for no limit, not {limit}."
+    groups: dict[tuple[str, ...], list[str]] = {}
+    for check, columns in needs.items():
+        missing = tuple(
+            column for column in columns if not determined(values, (column,))
         )
-    return limit, entry
+        if missing:
+            groups.setdefault(missing, []).append(check)
+    if not groups:
+        return None
+    parts = [
+        f"{_listed(checks)}, since {_listed([NEEDED_WORDS[c] for c in missing])} "
+        "isn't given at every station"
+        for missing, checks in groups.items()
+    ]
+    lacking = sorted({column for missing in groups for column in missing})
+    rows = values[lacking].isna().any(axis=1).to_numpy()
+    return Flag(
+        "within",
+        f"Not determined: {'; '.join(parts)}. The source gives no horizontal "
+        "movement there, so these values are NaN: a check that needs a value "
+        "missing at any station has value and utilization NaN and passes NA, "
+        "never a pass. The other checks are determined as usual.",
+        "values the checks need, given at every station",
+        tuple(int(index) for index in np.flatnonzero(rows)),
+    )
 
 
-@dataclass(frozen=True)
-class Along:
-    """A straight utility's line, with the source's derivatives along it.
-
-    `derivatives(distance)` returns ``_derivatives``'s (N, order, direction)
-    array (direction along, vertical, lateral) and the (N, 3) displacements,
-    at the given distances along the utility. `directions` are the unit
-    vectors along, vertical and lateral, to project the displacements onto.
-    """
-
-    length: float
-    feature: float
-    derivatives: Callable[[FloatArray], tuple[FloatArray, FloatArray]]
-    directions: tuple[FloatArray, FloatArray, FloatArray]
-
-
-def along_line(asset: Asset, source: Source) -> Along:
-    """Return the asset's line and the source's derivatives along it."""
-    start, end = (np.asarray(vertex, dtype=np.float64) for vertex in asset.vertices)
-    length = float(np.linalg.norm(end - start))
-    a, v, lat = directions(start, end)
-    feature = float(source.feature_length(start=start, end=end))
-    label, asset_id, _ = asset_name(asset)
-    where = f"{label} {asset_id!r}"
-
-    def derivatives(distance: FloatArray) -> tuple[FloatArray, FloatArray]:
-        points = start + distance[:, None] * a
-        try:
-            movement = source.evaluate(
-                x=points[:, 0], y=points[:, 1], depth=points[:, 2]
-            )
-        except ValueError as error:
-            raise ValueError(
-                f"{where}: {_with_distances(str(error), distance)}"
-            ) from error
-        return _derivatives(movement, a, v, lat), movement.displacement
-
-    return Along(length, feature, derivatives, (a, v, lat))
+def _listed(words: list[str]) -> str:
+    """Return the words joined with commas and a final "and"."""
+    if len(words) == 1:
+        return words[0]
+    return f"{', '.join(words[:-1])} and {words[-1]}"
 
 
 def _peaks(utility: Utility, source: Source, radius: float) -> FloatArray:
@@ -555,16 +506,21 @@ def _peaks(utility: Utility, source: Source, radius: float) -> FloatArray:
     # the feature length f, whichever is larger.
     step = CRITICAL_DISTANCE_SAMPLING * feature
     samples = np.linspace(0.0, length, max(math.ceil(length / step), 1) + 1)
+    # Only given values count: a function that isn't given (NaN where the
+    # source gives no horizontal movement) brackets nothing and sets no scale.
     sampled, displacement = derivatives(samples)
-    largest = float(np.max(np.linalg.norm(displacement, axis=1)))
+    size = largest_displacement(displacement)
     floor = np.array(
         [
-            2 * largest**2 / feature**5,
-            largest / feature**2 + radius * largest / feature**3,
-            largest / feature**2 + radius * largest / feature**3,
+            2 * size**2 / feature**5,
+            size / feature**2 + radius * size / feature**3,
+            size / feature**2 + radius * size / feature**3,
         ]
     )
-    scales = np.maximum(np.max(np.abs(_peak_functions(sampled, radius)), axis=0), floor)
+    peak_functions = _peak_functions(sampled, radius)
+    scales = np.maximum(
+        [largest(peak_functions[:, index]) for index in range(3)], floor
+    )
     return find_zeros(
         functions,
         length=length,
@@ -597,28 +553,6 @@ def _peak_functions(derivatives: FloatArray, radius: float) -> FloatArray:
     return result
 
 
-def _add_stations(
-    distance: FloatArray, is_critical: npt.NDArray[np.bool_], peaks: FloatArray
-) -> tuple[FloatArray, npt.NDArray[np.bool_]]:
-    """Add the peaks to the profile's stations, marked critical.
-
-    A peak within 1 um of a station marks that station critical and leaves its
-    distance as it is, so the profile's own rows are unchanged.
-    """
-    critical = is_critical.copy()
-    new: list[float] = []
-    for peak in peaks.tolist():
-        nearest = int(np.argmin(np.abs(distance - peak)))
-        if abs(distance[nearest] - peak) < MERGE_TOLERANCE:
-            critical[nearest] = True
-        else:
-            new.append(peak)
-    return merge_stations(
-        np.concatenate([distance, new]),
-        np.concatenate([critical, np.ones(len(new), dtype=bool)]),
-    )
-
-
 def _with_strains(values: pd.DataFrame, radius: float) -> pd.DataFrame:
     """Add the analytical strains to the profile's columns."""
     strain = values["along_strain"].to_numpy(dtype=np.float64)
@@ -628,6 +562,7 @@ def _with_strains(values: pd.DataFrame, radius: float) -> pd.DataFrame:
     bending = radius * curvature
     with np.errstate(divide="ignore"):
         radius_of_curvature = np.where(curvature > 0, 1 / curvature, np.inf)
+    radius_of_curvature[np.isnan(curvature)] = np.nan
     columns = {
         "axial_strain": strain.copy(),
         "vertical_bending_strain": radius * vertical,
@@ -676,8 +611,9 @@ def _with_discrete(
             f"interval of {interval:g} m: {_with_distances(str(error), inside)}"
         ) from error
     components = np.full((3, *samples.shape), np.nan)
-    for index, direction in enumerate((a, v, lat)):
-        components[index][~beyond] = movement.displacement @ direction
+    sampled = resolved(movement, np.stack([a, v, lat]), order=0)[:, 0, :]
+    for index in range(3):
+        components[index][~beyond] = sampled[:, index]
     along, vertical, lateral = components
     with np.errstate(invalid="ignore"):
         strain = (along[1] - along[0]) / interval
@@ -711,12 +647,17 @@ def _with_discrete(
 
 
 def _ends_flag(values: pd.DataFrame, interval: float, extra: str = "") -> Flag:
-    """Flag the stations with no discrete axial strain or curvature."""
-    missing = (
-        values["discrete_axial_strain"].isna()
-        | values["discrete_resultant_curvature"].isna()
+    """Flag the stations with no discrete curvature, a sample beyond an end.
+
+    Found from the stations' distances, not from NaN, so stations NaN because
+    the source doesn't give a value aren't counted. Curvature's reach, h,
+    covers axial strain's, h/2.
+    """
+    distance = values["distance"].to_numpy(dtype=np.float64)
+    length = float(distance[-1])
+    missing = (distance - interval < -MERGE_TOLERANCE) | (
+        distance + interval > length + MERGE_TOLERANCE
     )
-    length = float(values["distance"].iloc[-1])
     reason = (
         "No discrete value where a sample would fall beyond the pipe's end: "
         f"axial strain within h/2 = {interval / 2:g} m of an end, curvature "
@@ -734,7 +675,7 @@ def _ends_flag(values: pd.DataFrame, interval: float, extra: str = "") -> Flag:
         "within",
         reason,
         f"discrete samples within the pipe (interval h = {interval:g} m)",
-        tuple(int(index) for index in np.flatnonzero(missing.to_numpy())),
+        tuple(int(index) for index in np.flatnonzero(missing)),
     )
 
 
@@ -743,6 +684,23 @@ def _checks(values: pd.DataFrame, limits: dict[str, float]) -> pd.DataFrame:
     distance = values["distance"].to_numpy(dtype=np.float64)
     rows: list[dict[str, Any]] = []
     for name, column, sign, limit_name, unit in CHECKS:
+        limit = limits[limit_name]
+        if not determined(values, NEEDS[name]):
+            utilization, passes = check_utilization(
+                math.nan, limit, smallest=sign == 0, determined=False
+            )
+            rows.append(
+                {
+                    "check": name,
+                    "value": math.nan,
+                    "unit": unit,
+                    "limit": limit,
+                    "utilization": utilization,
+                    "passes": passes,
+                    "governed_by": None,
+                }
+            )
+            continue
         analytical, analytical_distance = extreme(
             values[column].to_numpy(dtype=np.float64), distance, sign
         )
@@ -756,8 +714,7 @@ def _checks(values: pd.DataFrame, limits: dict[str, float]) -> pd.DataFrame:
             discrete_distance,
             smallest=sign == 0,
         )
-        limit = limits[limit_name]
-        utilization, passes = _utilization(value, limit, smallest=sign == 0)
+        utilization, passes = check_utilization(value, limit, smallest=sign == 0)
         rows.append(
             {
                 "check": name,
@@ -814,52 +771,3 @@ def governing_value(
     if worse:
         return discrete, discrete_distance, "discrete", difference
     return analytical, analytical_distance, "analytical", difference
-
-
-def extreme(values: FloatArray, distance: FloatArray, sign: int) -> tuple[float, float]:
-    """Return a column's extreme and its distance, or NaN and NaN if none.
-
-    `sign` +1 is the largest positive value, -1 the most negative and 0 the
-    smallest finite value above zero (a radius). Equal extremes, within 1e-9
-    of the extreme's size, go to the smallest distance.
-    """
-    if sign == 0:
-        found = np.isfinite(values) & (values > 0)
-        if not found.any():
-            return math.nan, math.nan
-        target = float(np.min(values[found]))
-        tied = found & (values <= target * (1 + TIE))
-    else:
-        signed = sign * values
-        found = np.isfinite(signed) & (signed > 0)
-        if not found.any():
-            return math.nan, math.nan
-        target = float(np.max(signed[found]))
-        tied = found & (signed >= target * (1 - TIE))
-    index = int(np.flatnonzero(tied)[np.argmin(distance[tied])])
-    return float(values[index]), float(distance[index])
-
-
-def _utilization(
-    value: float, limit: float, *, smallest: bool, determined: bool = True
-) -> tuple[float, Any]:
-    """Return a check's utilization and whether it passes.
-
-    Utilization is |value| / limit, or limit / value for a radius
-    (`smallest`). A zero limit allows nothing: a nonzero
-    value has utilization infinity and fails, a zero value has 0 and passes,
-    and a zero radius limit gives 0 and passes. A check that couldn't be
-    determined (no position along the pipe has a value)
-    has NaN and NA even with a limit: not determined is never a pass.
-    """
-    if math.isnan(limit) or not determined:
-        return math.nan, pd.NA
-    if math.isnan(value):
-        return math.nan, True
-    if smallest:
-        utilization = limit / value
-    elif limit == 0:
-        utilization = math.inf if value != 0 else 0.0
-    else:
-        utilization = abs(value) / limit
-    return utilization, bool(utilization <= 1)

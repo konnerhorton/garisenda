@@ -21,7 +21,11 @@ def tunnel(**changes):
 
 
 def trough(tunnel_=None, **changes):
-    arguments = {"volume_loss": 1 * u.percent, "trough_width_parameter": 0.5}
+    arguments = {
+        "volume_loss": 1 * u.percent,
+        "trough_width_parameter": 0.5,
+        "horizontal_movement": gs.sources.toward_axis(),
+    }
     arguments.update(changes)
     return gs.sources.transverse_surface_trough(tunnel_ or tunnel(), **arguments)
 
@@ -127,7 +131,11 @@ def test_plain_volume_loss_is_refused():
 
 @pytest.mark.parametrize("missing", ["volume_loss", "trough_width_parameter"])
 def test_missing_judgment_is_explained(missing):
-    arguments = {"volume_loss": 1 * u.percent, "trough_width_parameter": 0.5}
+    arguments = {
+        "volume_loss": 1 * u.percent,
+        "trough_width_parameter": 0.5,
+        "horizontal_movement": gs.sources.toward_axis(),
+    }
     del arguments[missing]
     with pytest.raises(
         TypeError,
@@ -225,10 +233,13 @@ def test_assumptions_are_recorded():
 
 
 def test_method_cites_its_unverified_sources():
-    (method,) = trough().method
+    method, horizontal = trough().method
     assert "🔬" in method.source
     assert "Not verified against the sources yet." in method.source
     assert "S(o) = S_max exp(-o^2 / (2 i^2))" in method.equations
+    assert "🔬" in horizontal.source
+    assert "Not verified against the source yet." in horizontal.source
+    assert "u_n(o) = -(o / z0) S(o)" in horizontal.equations
 
 
 # M1 (b): critical distances along a segment (spec decision 4, AC 5).
@@ -323,6 +334,8 @@ def test_movement_refuses_a_misshapen_third_derivative():
             movement.third_derivative[:, :, :, :, :2],
             movement.verdict,
             movement.flags,
+            movement.horizontal_given,
+            movement.horizontal_directions,
         )
 
 

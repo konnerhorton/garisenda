@@ -1,8 +1,17 @@
 import json
+import math
 from dataclasses import dataclass, replace
 
 import pandas as pd
 import pytest
+from doubles import (
+    building_check,
+    continuous_check,
+    golden_line,
+    golden_tunnel,
+    surface_trough,
+    trough_at_depth,
+)
 
 import garisenda as gs
 from garisenda._inputs import record, record_method
@@ -352,7 +361,10 @@ def made_by_analyses():
         reference_point=(0, 0), azimuth=0 * u.degree, diameter=6.0, axis_depth=20.0
     )
     source = gs.sources.transverse_surface_trough(
-        tunnel, volume_loss=1 * u.percent, trough_width_parameter=0.5
+        tunnel,
+        volume_loss=1 * u.percent,
+        trough_width_parameter=0.5,
+        horizontal_movement=gs.sources.toward_axis(),
     )
     utility = gs.utilities.perpendicular_utility(
         tunnel,
@@ -473,3 +485,73 @@ def test_categories_take_no_part_in_equality():
     made = made_by_analyses()[1]
     other = replace(made, categories=gs.presets.damage_categories())
     assert other == made
+
+
+# horizontal-movement spec, AC 12: the views of a result without horizontal
+# movement.
+
+
+@pytest.fixture
+def without_horizontal_movement():
+    profile = gs.movement_profile(
+        golden_line((0, -30, 2), (0, 30, 2)), trough_at_depth(None), spacing=1.0
+    )
+    return profile, continuous_check(profile)
+
+
+def test_governing_along_rows_are_nan_not_zero(without_horizontal_movement):
+    for result in without_horizontal_movement:
+        governing = result.governing().set_index("name")
+        for name in ("largest_tension", "largest_compression"):
+            assert math.isnan(governing.loc[name, "value"]), name
+            assert math.isnan(governing.loc[name, "distance"]), name
+        assert governing.loc["largest_settlement", "value"] > 0
+
+
+def test_repr_and_to_dict_say_what_isnt_given(without_horizontal_movement):
+    profile, check = without_horizontal_movement
+    assert "strain along: tension not given; compression not given" in repr(profile)
+    text = repr(check)
+    for name in ("axial_tension", "axial_compression", "tensile_strain"):
+        assert f"  {name}: not determined" in text
+    assert "Not determined: axial_tension" in text
+    assert "Horizontal movement not given" in text
+    data = json.loads(json.dumps(check.to_dict()))
+    reasons = [flag["reason"] for flag in data["warnings"]]
+    assert any(reason.startswith("Not determined") for reason in reasons)
+    assert any(reason.startswith("Horizontal movement not given") for reason in reasons)
+    rows = {row["check"]: row for row in data["checks"]}
+    assert rows["axial_tension"]["value"] is None
+    assert rows["axial_tension"]["passes"] is None
+
+
+def test_repr_of_an_undetermined_check_with_no_limit(without_horizontal_movement):
+    profile, _ = without_horizontal_movement
+    check = gs.check_continuous_pipe(
+        profile,
+        interval=1.0,
+        interaction="greenfield",
+        tensile_strain_limit=None,
+        compressive_strain_limit=None,
+        bending_strain_limit=None,
+        radius_of_curvature_limit=None,
+    )
+    assert "  axial_tension: not determined" in repr(check)
+
+
+def test_repr_of_a_building_without_horizontal_movement():
+    tunnel = golden_tunnel(diameter=8.0, axis_depth=18.0)
+    building = gs.buildings.perpendicular_building(
+        tunnel,
+        building_id="B-1",
+        station=50,
+        start_offset=-25,
+        end_offset=6.5,
+        height=5.6,
+        foundation_depth=0.0,
+    )
+    profile = gs.movement_profile(building, surface_trough(None, tunnel), spacing=1.0)
+    text = repr(building_check(profile))
+    assert "eps_h not given, tensile strain and category not determined" in text
+    assert "damage_category: not determined, eps_h not given" in text
+    assert "nan" not in text

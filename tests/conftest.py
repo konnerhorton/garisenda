@@ -25,7 +25,10 @@ def twins_below_the_surface():
     source = gs.superpose(
         **{
             name: gs.sources.transverse_surface_trough(
-                tunnel, volume_loss=1 * u.percent, trough_width_parameter=0.5
+                tunnel,
+                volume_loss=1 * u.percent,
+                trough_width_parameter=0.5,
+                horizontal_movement=gs.sources.toward_axis(),
             )
             for name, tunnel in (("north", north), ("south", south))
         }

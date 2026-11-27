@@ -7,11 +7,23 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from garisenda._checks import (
+    FloatArray,
+    along_line,
+    check_utilization,
+    extreme,
+    interval_assumption,
+    read_interaction,
+    read_limit,
+    read_limits,
+    read_profile,
+    unlimited_assumption,
+)
 from garisenda._inputs import InputRecord, Sourced, judgments, preset_caveats, record
 from garisenda._result import CHECK_TYPES, Result, checks_frame
 from garisenda._units import units
 from garisenda.profile._movement_profile import MERGE_TOLERANCE
-from garisenda.sources._critical import find_zeros
+from garisenda.sources._critical import find_zeros, largest, largest_displacement
 from garisenda.sources._movement import MethodRecord, Source
 from garisenda.sources._transverse_trough import (
     CRITICAL_DISTANCE_SAMPLING,
@@ -23,19 +35,7 @@ from garisenda.utilities._continuous_pipe import (
 from garisenda.utilities._continuous_pipe import (
     METHOD as BARREL_METHOD,
 )
-from garisenda.utilities._continuous_pipe import (
-    FloatArray,
-    _barrel,
-    _interval_assumption,
-    _read_interaction,
-    _read_limit,
-    _read_limits,
-    _read_profile,
-    _unlimited_assumption,
-    _utilization,
-    along_line,
-    extreme,
-)
+from garisenda.utilities._continuous_pipe import barrel, determined
 from garisenda.utilities._utility import Utility
 
 METHOD = MethodRecord(
@@ -63,6 +63,13 @@ JOINT_UNITS = {
     "joint_rotation": "rad",
     "joint_opening": "m",
     "joint_outer_opening": "m",
+}
+
+# The profile columns each joint check needs at every station: a joint's
+# rotation and opening come from the displacements at its neighbors.
+JOINT_NEEDS: dict[str, tuple[str, ...]] = {
+    "joint_rotation": ("vertical", "lateral"),
+    "joint_pullout": ("along",),
 }
 
 JOINT_ASSUMPTIONS = (
@@ -225,13 +232,21 @@ def check_jointed_pipe(
         the ``"within"`` flag. ``checks`` has the continuous check's six
         rows, then ``joint_rotation`` (the largest theta, unit rad) and
         ``joint_pullout`` (the largest positive Delta, unit m), with only
-        their ``discrete`` fields: ``governed_by`` is ``"discrete"``. A pipe
-        too short for any joint (l < 2L for rotation, l < L for the
-        opening) has that check's value NaN and ``passes`` NA; where
-        positions exist but none opens, the pullout is NaN and passes. The
-        inputs record ``pipe_type``, ``pipe_length`` (from the table, with
-        its source), ``interaction`` and the six limits, and the
-        assumptions add every preset's caveats.
+        their ``discrete`` fields: ``governed_by`` is ``"discrete"``, NA
+        where the check isn't determined. A pipe too short for any joint
+        (l < 2L for rotation, l < L for the opening) has that check's value
+        NaN and ``passes`` NA; where
+        positions exist but none opens, the pullout is NaN and passes.
+        Where the source gives no horizontal movement along the pipe
+        (``horizontal_movement=None``), the opening, outer opening and
+        closure are NaN and ``joint_pullout`` is not determined (value NaN,
+        ``passes`` NA), as are the barrel's axial and combined checks; on a
+        pipe oblique to the tunnel or changing depth, whose lateral or
+        vertical movement then isn't given, ``joint_rotation`` is too. The
+        flag naming undetermined checks covers the joint checks as well as
+        the barrel's. The inputs record ``pipe_type``, ``pipe_length``
+        (from the table, with its source), ``interaction`` and the six
+        limits, and the assumptions add every preset's caveats.
 
     Raises
     ------
@@ -250,30 +265,30 @@ def check_jointed_pipe(
     as Bracegirdle et al. (1996), p. 661 allow; rigid joints for the
     barrel's strain, p. 663.
     """
-    utility, source = _read_profile(profile, "check_jointed_pipe", Utility)
+    utility, source = read_profile(profile, "check_jointed_pipe", Utility)
     type_name, type_record = _read_pipe_type(pipe_type)
     length, length_record = _pipe_length(pipe_lengths, type_name, utility)
-    interaction_record = _read_interaction(interaction)
-    rotation_limit, rotation_record = _read_limit(
+    interaction_record = read_interaction(interaction)
+    rotation_limit, rotation_record = read_limit(
         "joint_rotation_limit",
         joint_rotation_limit,
         unit="radian",
         plain_number="refuse",
     )
-    pullout_limit, pullout_record = _read_limit(
+    pullout_limit, pullout_record = read_limit(
         "joint_pullout_limit",
         joint_pullout_limit,
         unit="m",
         plain_number="read as SI",
     )
-    limits, limit_records = _read_limits(
+    limits, limit_records = read_limits(
         tensile_strain_limit=tensile_strain_limit,
         compressive_strain_limit=compressive_strain_limit,
         bending_strain_limit=bending_strain_limit,
         radius_of_curvature_limit=radius_of_curvature_limit,
     )
     pipe = _length(utility)
-    values, flags, validity, checks = _barrel(
+    values, flags, validity, checks = barrel(
         profile,
         utility,
         source,
@@ -281,6 +296,7 @@ def check_jointed_pipe(
         limits,
         extra_peaks=_joint_peaks(utility, source, length),
         ends_reason=_ends_reason(pipe, length),
+        extra_needs=JOINT_NEEDS,
     )
     values = _with_joints(values, length, utility.diameter / 2)
     checks = pd.concat(
@@ -290,8 +306,10 @@ def check_jointed_pipe(
                 values,
                 rotation_limit,
                 pullout_limit,
-                rotation_determined=pipe >= 2 * length - MERGE_TOLERANCE,
-                pullout_determined=pipe >= length - MERGE_TOLERANCE,
+                rotation_determined=pipe >= 2 * length - MERGE_TOLERANCE
+                and determined(values, JOINT_NEEDS["joint_rotation"]),
+                pullout_determined=pipe >= length - MERGE_TOLERANCE
+                and determined(values, JOINT_NEEDS["joint_pullout"]),
             ),
         ],
         ignore_index=True,
@@ -299,9 +317,9 @@ def check_jointed_pipe(
 
     assumptions = [
         *BARREL_ASSUMPTIONS,
-        _interval_assumption(length, f"the pipe length L = {length:g} m"),
+        interval_assumption(length, f"the pipe length L = {length:g} m"),
         *JOINT_ASSUMPTIONS,
-        *_unlimited_assumption(
+        *unlimited_assumption(
             {
                 "joint_rotation_limit": rotation_limit,
                 "joint_pullout_limit": pullout_limit,
@@ -447,7 +465,6 @@ def _joint_peaks(utility: Utility, source: Source, length: float) -> FloatArray:
     """
     line = along_line(utility, source)
     pipe, feature = line.length, line.feature
-    _, vertical, lateral = line.directions
     step = CRITICAL_DISTANCE_SAMPLING * feature
     tolerance = CRITICAL_DISTANCE_TOLERANCE
 
@@ -465,8 +482,8 @@ def _joint_peaks(utility: Utility, source: Source, length: float) -> FloatArray:
         """theta_v theta_v' + theta_l theta_l' at s = L + t, shape (N, 1)."""
         (d0, u0), (d1, u1), (d2, u2) = shifted(length + t, (-length, 0.0, length))
         total = np.zeros(t.size)
-        for index, direction in ((1, vertical), (2, lateral)):
-            theta = (u2 @ direction - 2 * (u1 @ direction) + u0 @ direction) / length
+        for index in (1, 2):
+            theta = (u2[:, index] - 2 * u1[:, index] + u0[:, index]) / length
             gradient = (
                 d2[:, 0, index] - 2 * d1[:, 0, index] + d0[:, 0, index]
             ) / length
@@ -498,13 +515,11 @@ def _joint_peaks(utility: Utility, source: Source, length: float) -> FloatArray:
         if span <= tolerance:
             continue
         samples = np.linspace(0.0, span, max(math.ceil(span / step), 1) + 1)
+        # Only given values count, as in the continuous check's peaks.
         sampled = function(samples)
-        largest = float(
-            np.max(np.linalg.norm(line.derivatives(samples + start)[1], axis=1))
-        )
-        scale = largest * size
+        scale = largest_displacement(line.derivatives(samples + start)[1]) * size
         floor = scale**2 / feature if function is rotation_gradient else scale / feature
-        scales = np.maximum(np.max(np.abs(sampled), axis=0), [floor])
+        scales = np.maximum([largest(sampled[:, 0])], [floor])
         zeros = find_zeros(
             function, length=span, step=step, tolerance=tolerance, scales=scales
         )
@@ -564,7 +579,7 @@ def _joint_checks(
     """Return the two joint checks."""
     distance = values["distance"].to_numpy(dtype=np.float64)
     rows: list[dict[str, Any]] = []
-    for name, column, unit, limit, determined in (
+    for name, column, unit, limit, is_determined in (
         (
             "joint_rotation",
             "joint_rotation",
@@ -576,8 +591,10 @@ def _joint_checks(
     ):
         column_values: FloatArray = values[column].to_numpy(dtype=np.float64)
         value, at = extreme(column_values, distance, 1)
-        utilization, passes = _utilization(
-            value, limit, smallest=False, determined=determined
+        if not is_determined:
+            value, at = math.nan, math.nan
+        utilization, passes = check_utilization(
+            value, limit, smallest=False, determined=is_determined
         )
         rows.append(
             {
@@ -588,7 +605,7 @@ def _joint_checks(
                 "utilization": utilization,
                 "governing_distance": at,
                 "passes": passes,
-                "governed_by": "discrete",
+                "governed_by": "discrete" if is_determined else None,
                 "analytical": math.nan,
                 "analytical_distance": math.nan,
                 "discrete": value,

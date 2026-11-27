@@ -26,6 +26,7 @@ clay = gs.sources.transverse_trough(
     tunnel,
     volume_loss=1.0 * u.percent,
     trough_width=gs.sources.mair_trough_width(),
+    horizontal_movement=gs.sources.constant_volume(),
 )
 result = gs.movement_profile(gas_main, clay, spacing=1 * u.m)
 print(result)
@@ -47,6 +48,7 @@ def oteo(trough_width_parameter):
         trough_width=gs.sources.oteo_trough_width(
             trough_width_parameter=trough_width_parameter, depth_volume_ratio=0.9
         ),
+        horizontal_movement=gs.sources.constant_volume(),
     )
     return gs.movement_profile(gas_main, source, spacing=1 * u.m)
 

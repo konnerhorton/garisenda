@@ -5,7 +5,7 @@ import math
 import numpy as np
 import pandas as pd
 import pytest
-from doubles import linear_width_double
+from doubles import golden_line, jointed_check, linear_width_double, trough_at_depth
 
 import garisenda as gs
 
@@ -51,6 +51,7 @@ def trough():
         tunnel(),
         volume_loss=1 * u.percent,
         trough_width=linear_width_double(0.5),
+        horizontal_movement=gs.sources.constant_volume(),
     )
 
 
@@ -807,3 +808,81 @@ def test_input_names_are_unique(case_ja):
     names = [entry.name for entry in case_ja.inputs]
     assert len(names) == len(set(names))
     assert "utility.diameter" in names
+
+
+# horizontal-movement spec, ACs 8 and 10: a source without horizontal movement.
+
+
+def jointed_without_horizontal_movement(ends):
+    """Case G's trough at depth checked on `ends`, with None and with the method."""
+    utility = golden_line(*ends)
+    return [
+        jointed_check(
+            gs.movement_profile(utility, trough_at_depth(method), spacing=1 * u.m)
+        )
+        for method in (None, gs.sources.constant_volume())
+    ]
+
+
+SQUARE = ((0, -30, 2), (0, 30, 2))
+OBLIQUE_45 = ((-30, -30, 2), (30, 30, 2))
+
+
+def test_joints_without_horizontal_movement():
+    without, method = jointed_without_horizontal_movement(SQUARE)
+    values = without.values
+    for column in ("joint_opening", "joint_outer_opening"):
+        assert values[column].isna().all(), column
+    assert math.isnan(values["joint_opening"].min())  # the largest closure
+    checks = without.checks.set_index("check")
+    for name in (
+        "joint_pullout",
+        "axial_tension",
+        "axial_compression",
+        "tensile_strain",
+        "compressive_strain",
+    ):
+        assert math.isnan(checks.loc[name, "value"]), name
+        assert math.isnan(checks.loc[name, "utilization"]), name
+        assert checks.loc[name, "passes"] is pd.NA, name
+    expected = method.checks.set_index("check")
+    for column in ("value", "utilization", "discrete"):
+        assert checks.loc["joint_rotation", column] == pytest.approx(
+            expected.loc["joint_rotation", column], rel=1e-12
+        ), column
+    assert np.isclose(
+        checks.loc["joint_rotation", "governing_distance"],
+        expected.loc["joint_rotation", "governing_distance"],
+        rtol=0,
+        atol=1e-9,
+    )
+    assert (
+        checks.loc["joint_rotation", "passes"]
+        == expected.loc["joint_rotation", "passes"]
+    )
+    (flag,) = [f for f in without.warnings if f.reason.startswith("Not determined")]
+    assert "joint_pullout" in flag.reason
+    assert "joint_rotation" not in flag.reason
+    assert "the movement along the pipe" in flag.reason
+
+
+def test_oblique_joints_without_horizontal_movement():
+    without, _ = jointed_without_horizontal_movement(OBLIQUE_45)
+    checks = without.checks.set_index("check")
+    for name in ("joint_rotation", "joint_pullout"):
+        assert math.isnan(checks.loc[name, "value"]), name
+        assert checks.loc[name, "passes"] is pd.NA, name
+    (flag,) = [f for f in without.warnings if f.reason.startswith("Not determined")]
+    assert "joint_rotation" in flag.reason
+    assert "the lateral movement" in flag.reason
+
+
+@pytest.mark.parametrize("ends", [SQUARE, OBLIQUE_45], ids=["square", "oblique"])
+def test_worst_joints_without_horizontal_movement_are_the_given_ones(ends):
+    # AC 8: the rows added at worst joints are finite, and the method's check has each.
+    without, method = jointed_without_horizontal_movement(ends)
+    critical = without.values.loc[without.values["critical"], "distance"].to_numpy()
+    assert np.isfinite(critical).all()
+    reference = method.values.loc[method.values["critical"], "distance"].to_numpy()
+    for distance in critical:
+        assert np.isclose(reference, distance, rtol=0, atol=1e-9).any(), distance

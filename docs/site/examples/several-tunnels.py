@@ -27,10 +27,16 @@ def twins(south_volume_loss):
     # Each tunnel has its own trough; nothing is shared between them.
     source = gs.superpose(
         north=gs.sources.transverse_surface_trough(
-            north, volume_loss=1.0 * u.percent, trough_width_parameter=0.5
+            north,
+            volume_loss=1.0 * u.percent,
+            trough_width_parameter=0.5,
+            horizontal_movement=gs.sources.toward_axis(),
         ),
         south=gs.sources.transverse_surface_trough(
-            south, volume_loss=south_volume_loss, trough_width_parameter=0.5
+            south,
+            volume_loss=south_volume_loss,
+            trough_width_parameter=0.5,
+            horizontal_movement=gs.sources.toward_axis(),
         ),
     )
     return gs.movement_profile(water_main, source, spacing=1 * u.m)

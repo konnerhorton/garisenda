@@ -15,10 +15,11 @@ from garisenda._result import Result
 from garisenda.buildings._building import Building
 from garisenda.plot._building import MODE_COLOR, row_at
 from garisenda.plot._display import resolve
+from garisenda.plot._panel import not_given_by, note
 from garisenda.plot._profile import SHADE, flag_notes, offset_label
 from garisenda.plot._style import style
 from garisenda.sources._loganathan_poulos import LoganathanPoulos
-from garisenda.sources._movement import Source
+from garisenda.sources._movement import Source, resolved
 from garisenda.sources._superposition import (
     PARALLEL_TOLERANCE,
     Superposition,
@@ -108,6 +109,12 @@ def cross_section(
     sources, the depth is the utility's if any of them changes with depth.
     Points of the drawn line inside a bore aren't evaluated, and the line
     breaks there.
+
+    **Without horizontal movement** (a source given
+    ``horizontal_movement=None``): the horizontal panel draws no trough and
+    no stations, and says so. With several sources, it draws no combined
+    trough, since a sum without one part's movement would understate it, and
+    each source's own trough only where that source gives it.
 
     The trough runs past the utility's ends and its curve between stations
     isn't in the result, so the figure evaluates ``result.source`` at that
@@ -237,8 +244,11 @@ def cross_section(
                 y=plan[clear, 1],
                 depth=np.full(int(clear.sum()), depth),
             )
-            drawn["vertical"][clear] = movement.displacement[:, 2]
-            drawn["horizontal"][clear] = movement.displacement[:, :2] @ normal
+            parts = resolved(
+                movement, np.array([[0.0, 0.0, 1.0], [*normal, 0.0]]), order=0
+            )[:, 0, :]
+            drawn["vertical"][clear] = parts[:, 0]
+            drawn["horizontal"][clear] = parts[:, 1]
         return drawn
 
     surface = surface_of(source)
@@ -267,14 +277,25 @@ def cross_section(
         for (key, label, convention, color), ax in zip(
             TROUGH_PANELS, panels, strict=False
         ):
-            ax.plot(
-                x,
-                surface[key] * move,
-                color=color,
-                label="Combined" if several else "Trough",
-                gid=key,
-            )
+            if np.isnan(surface[key]).all():
+                what = "combined trough; " if several else ""
+                note(
+                    ax,
+                    f"Not given: {what}{not_given_by(result)}",
+                    f"not_given:{key}",
+                    left=True,
+                )
+            else:
+                ax.plot(
+                    x,
+                    surface[key] * move,
+                    color=color,
+                    label="Combined" if several else "Trough",
+                    gid=key,
+                )
             for index, (name, part) in enumerate(own.items()):
+                if np.isnan(part[key]).all():
+                    continue
                 ax.plot(
                     x,
                     part[key] * move,
@@ -285,18 +306,21 @@ def cross_section(
                     label=name,
                     gid=f"trough:{name}:{key}",
                 )
-            ax.plot(
-                offsets * length,
-                at_stations[key] * move,
-                linestyle="none",
-                marker="o",
-                markersize=3.5,
-                color=color,
-                label=result.subject,
-                gid=f"stations:{key}",
-            )
+            # A station's value isn't given without horizontal movement.
+            given = ~np.isnan(at_stations[key])
+            if given.any():
+                ax.plot(
+                    offsets * length,
+                    at_stations[key] * move,
+                    linestyle="none",
+                    marker="o",
+                    markersize=3.5,
+                    color=color,
+                    label=result.subject,
+                    gid=f"stations:{key}",
+                )
             for name, ring in SHADE.items():
-                flagged = verdict == name
+                flagged = (verdict == name) & given
                 if flagged.any():
                     ax.plot(
                         offsets[flagged] * length,
@@ -339,7 +363,8 @@ def cross_section(
             else:
                 ax.set_ylabel(display.label(f"{label} {where}", "displacement"))
             ax.set_title(convention, loc="right", fontsize=7, color="0.35")
-            ax.legend(loc="best", fontsize=7)
+            if ax.get_legend_handles_labels()[0]:
+                ax.legend(loc="best", fontsize=7)
         trough_panels["vertical"].invert_yaxis()
 
         section = panels[2]

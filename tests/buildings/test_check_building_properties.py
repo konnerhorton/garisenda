@@ -19,6 +19,7 @@ CASE_A = gs.sources.transverse_trough(
     ),
     volume_loss=1 * u.percent,
     trough_width=linear_width_double(0.5),
+    horizontal_movement=gs.sources.constant_volume(),
 )
 
 
@@ -29,10 +30,16 @@ def case_d():
     south = north.parallel(offset=30.0, diameter=6.0, axis_depth=20.0)
     return gs.superpose(
         north=gs.sources.transverse_surface_trough(
-            north, volume_loss=1 * u.percent, trough_width_parameter=0.5
+            north,
+            volume_loss=1 * u.percent,
+            trough_width_parameter=0.5,
+            horizontal_movement=gs.sources.toward_axis(),
         ),
         south=gs.sources.transverse_surface_trough(
-            south, volume_loss=1 * u.percent, trough_width_parameter=0.5
+            south,
+            volume_loss=1 * u.percent,
+            trough_width_parameter=0.5,
+            horizontal_movement=gs.sources.toward_axis(),
         ),
     )
 

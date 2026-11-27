@@ -9,6 +9,7 @@ from matplotlib.axes import Axes
 
 from garisenda._result import Result
 from garisenda.plot._display import DisplayUnits, one_in
+from garisenda.sources._horizontal_movement import NOT_GIVEN_LIMIT
 
 
 @dataclass(frozen=True)
@@ -46,6 +47,78 @@ class Panel:
 
 DASHED = (0, (4, 2))
 """The dash pattern of discrete lines."""
+
+
+MOVEMENT_COLUMNS = ("along", "vertical", "lateral")
+"""The profile's movement columns: a source gives them, or doesn't."""
+
+NOT_DETERMINED = "horizontal movement not given"
+"""Why a value derived from the movement isn't determined."""
+
+
+def note(ax: Axes, text: str, gid: str, *, left: bool = False) -> None:
+    """Write a note at the top right of a panel, or the top left.
+
+    Missing limits are noted at the right; what isn't given at the left, so
+    the two don't overlap.
+    """
+    ax.annotate(
+        text,
+        (0.0 if left else 1.0, 1.0),
+        xycoords="axes fraction",
+        xytext=(2 if left else -2, -2),
+        textcoords="offset points",
+        ha="left" if left else "right",
+        va="top",
+        fontsize=6,
+        color="0.35",
+        gid=gid,
+    )
+
+
+def not_given_by(result: Result) -> str:
+    """Name whose horizontal movement isn't given, from the result's flags.
+
+    A lone source is "the source"; in a superposition, each source that gives
+    none is named.
+    """
+    names = sorted(
+        {flag.source for flag in result.warnings if flag.limit == NOT_GIVEN_LIMIT}
+    )
+    named = [f"'{name}'" for name in names if name]
+    if not named:
+        return "the source's horizontal movement"
+    return "horizontal movement of " + ", ".join(named)
+
+
+def note_not_given(
+    ax: Axes,
+    result: Result,
+    gid: str,
+    missing: list[tuple[str, str]],
+    *,
+    every: bool,
+) -> None:
+    """Note on a panel that its lines `missing` aren't given or determined.
+
+    `missing` holds each line's column and label. A movement column isn't
+    given; a value derived from it isn't determined. `every` says no line of
+    the panel is drawn, so the lines aren't named.
+    """
+    given = all(column in MOVEMENT_COLUMNS for column, _ in missing)
+    named = ", ".join(label for _, label in missing)
+    if given:
+        why = not_given_by(result)
+        text = f"Not given: {why}" if every else f"{named} not given: {why}"
+    else:
+        why = NOT_DETERMINED
+        text = f"Not determined: {why}" if every else f"{named} not determined: {why}"
+    note(ax, text, f"not_given:{gid}", left=True)
+
+
+def panel_id(title: str) -> str:
+    """Return a panel's name in gids: its title, lower case, with underscores."""
+    return title.lower().replace(" ", "_")
 
 
 def check_row(result: Result, check: str) -> Any:

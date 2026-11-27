@@ -12,7 +12,7 @@ from matplotlib.patches import Rectangle
 from garisenda._result import Result
 from garisenda.buildings._categories import Band
 from garisenda.plot._display import DisplayUnits, one_in
-from garisenda.plot._panel import check_row, mark
+from garisenda.plot._panel import NOT_DETERMINED, check_row, mark, note
 
 FloatArray = npt.NDArray[np.float64]
 
@@ -49,7 +49,7 @@ def draw_building_check(
     _cutoff(panels, result, distance, length)
     if zones.empty:
         for ax in (panels[1], panels[4]):
-            _note(ax, "no zone: the wall is wholly beyond the cut-off", "no_zone")
+            note(ax, "no zone: the wall is wholly beyond the cut-off", "no_zone")
         _mark_slope(panels[2], result, display)
         return
     _settlement(panels[0], result, display)
@@ -57,22 +57,6 @@ def draw_building_check(
     _mark_slope(panels[2], result, display)
     _horizontal_strain(panels[3], zones, display)
     _tensile_strain(panels[4], result, display)
-
-
-def _note(ax: Axes, text: str, gid: str) -> None:
-    """Write a note at the top right of a panel, as a missing limit is noted."""
-    ax.annotate(
-        text,
-        (1.0, 1.0),
-        xycoords="axes fraction",
-        xytext=(-2, -2),
-        textcoords="offset points",
-        ha="right",
-        va="top",
-        fontsize=6,
-        color="0.35",
-        gid=gid,
-    )
 
 
 def _middle(zone: Any, length: float) -> float:
@@ -234,11 +218,17 @@ def _deflection(ax: Axes, result: Result, display: DisplayUnits) -> None:
 
 
 def _horizontal_strain(ax: Axes, zones: pd.DataFrame, display: DisplayUnits) -> None:
-    """Draw each zone's average horizontal strain as a level line across it."""
+    """Draw each zone's average horizontal strain as a level line across it.
+
+    A zone without one (no horizontal movement given) draws none; the panel's
+    note says why.
+    """
     factor = display.factor("strain")
     length = display.factor("length")
     for zone in zones.itertuples():
         level = float(zone.horizontal_strain) * factor
+        if math.isnan(level):
+            continue
         ax.plot(
             [float(zone.start) * length, float(zone.end) * length],
             [level, level],
@@ -305,13 +295,31 @@ def _tensile_strain(ax: Axes, result: Result, display: DisplayUnits) -> None:
     A zone's strain is a beam's over the whole zone, so it is a level line
     across it. The scale covers the zones' strains, the acceptable limit and
     the upper limit of the band holding the largest strain, so that band shows
-    whole and the bands beyond are clipped.
+    whole and the bands beyond are clipped. A zone whose strains aren't
+    determined (no horizontal strain, as horizontal movement isn't given)
+    draws no line, and a note says so.
     """
     zones = result.zones
     factor = display.factor("strain")
     length = display.factor("length")
     unit = display.symbol("strain")
+    if zones["tensile_strain"].isna().any():
+        # In the middle: the limit's label is at the top left, and no zone
+        # without a strain draws anything here.
+        ax.annotate(
+            f"Not determined: {NOT_DETERMINED}",
+            (0.5, 0.5),
+            xycoords="axes fraction",
+            ha="center",
+            va="center",
+            fontsize=7,
+            color="0.35",
+            bbox={"facecolor": "white", "edgecolor": "none", "pad": 1.0},
+            gid="not_given:tensile_strain",
+        )
     for zone in zones.itertuples():
+        if math.isnan(float(zone.tensile_strain)):
+            continue
         color = MODE_COLOR[str(zone.mode)]
         start, end = float(zone.start) * length, float(zone.end) * length
         for column, name in (
@@ -341,9 +349,9 @@ def _tensile_strain(ax: Axes, result: Result, display: DisplayUnits) -> None:
     band, limit = _acceptable(result)
     shown_limit = limit * factor
     if band is None:
-        _note(ax, "no acceptable category", "no_limit")
+        note(ax, "no acceptable category", "no_limit")
     elif math.isinf(limit):
-        _note(ax, f"acceptable: category {band.label}, no upper limit", "no_limit")
+        note(ax, f"acceptable: category {band.label}, no upper limit", "no_limit")
     else:
         ax.axhline(
             shown_limit, color="0.45", linewidth=0.7, gid="damage_category_limit"
@@ -370,16 +378,17 @@ def _scale(ax: Axes, result: Result, factor: float) -> None:
     """Set the tensile strain panel's range; the bands don't move it."""
     zones = result.zones
     levels = [
-        *zones["total_bending_strain"].to_numpy(dtype=np.float64),
-        *zones["total_diagonal_strain"].to_numpy(dtype=np.float64),
-        0.0,
-    ]
+        level
+        for column in ("total_bending_strain", "total_diagonal_strain")
+        for level in zones[column].to_numpy(dtype=np.float64)
+        if math.isfinite(level)
+    ] + [0.0]
     _, limit = _acceptable(result)
     if math.isfinite(limit):
         levels.append(limit)
     categories = result.categories
-    if categories is not None:
-        largest = float(zones["tensile_strain"].max())
+    largest = float(zones["tensile_strain"].max())  # NaN only if none is given
+    if categories is not None and math.isfinite(largest):
         upper = categories.category(largest).upper_limit
         if math.isfinite(upper):
             levels.append(upper)

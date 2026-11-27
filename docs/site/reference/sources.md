@@ -20,6 +20,12 @@ Sources of ground movement. A source is a function of points: it returns the mov
 
 ::: garisenda.sources.TroughWidth
 
+::: garisenda.sources.constant_volume
+
+::: garisenda.sources.toward_axis
+
+::: garisenda.sources.HorizontalMovement
+
 ::: garisenda.sources.loganathan_poulos
 
 ::: garisenda.sources.LoganathanPoulos

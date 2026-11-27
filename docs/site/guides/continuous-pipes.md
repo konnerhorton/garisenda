@@ -71,14 +71,18 @@ The result's `assumptions` list them:
 - **The pipe is circular**, and strain is taken at its outermost fiber, from the outside diameter you gave the utility.
 - **Displacements and slopes are small**, so strain is the derivative of the movement along the pipe and curvature the second derivative of the movement across it.
 
+## Without horizontal movement
+
+A trough made with `horizontal_movement=None` gives settlement only. Axial strain then isn't given, so axial tension and compression and the combined strains aren't determined: their values are NaN and `passes` NA, never a pass, and a flag names them. Bending and the radius of curvature are still checked on a level pipe square to the tunnel; on an oblique pipe, or one that changes depth, the resultant curvature needs the horizontal movement too, and they aren't determined either. See [Below the surface](below-the-surface.md#without-horizontal-movement).
+
 ## A perpendicular pipe bounds an oblique one
 
-For one transverse trough and a straight, level pipe, a pipe that crosses the tunnel square has the largest strains and the smallest radius of any crossing angle. At angle θ in plan, axial strain and vertical curvature are sin²θ of the square crossing's at the same offset, and the lateral curvature that an oblique pipe gains is on the same factor. Checked over every angle, for both width methods and over a range of pipe sizes and trough widths, the square crossing's peaks are never exceeded. The example's last lines show it: at 45°, every strain is half.
+For one transverse trough and a straight, level pipe, a pipe that crosses the tunnel square has the largest strains and the smallest radius of any crossing angle. At angle θ in plan, axial strain and vertical curvature are sin²θ of the square crossing's at the same offset, and the lateral curvature that an oblique pipe gains is on the same factor. Checked over angles from 5° to 89°, depths from the surface to the crown and a range of pipe sizes, the square crossing's peaks are never exceeded, for every horizontal movement method: the surface trough toward the axis, the trough at depth by constant volume with each width method, and Loganathan & Poulos's method with ν of 0.25 and 0.5. The resultant curvature peaks over the tunnel's axis, where the lateral curvature is zero, so the lateral part never governs. The example's last lines show it: at 45°, every strain is half.
 
 So with one tunnel, checking the pipe as if it crossed square is conservative. The argument doesn't cover:
 
 - several tunnels, whose troughs superpose;
-- a pipe that changes depth along its length;
+- a pipe that changes depth along its length (and without horizontal movement, `horizontal_movement=None`, such a pipe has no determined bending: its vertical movement includes part of the horizontal);
 - the longitudinal trough ahead of the tunnel face, which isn't in this version. Bracegirdle et al. (1996) note that bending strains in pipes running parallel to a tunnel tend to be less severe than in pipes crossing it.
 
 In those cases, give the pipe's real alignment.

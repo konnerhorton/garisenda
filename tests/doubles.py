@@ -35,6 +35,7 @@ def linear_width_double(k):
         depth_volume_ratio=1.0,
         range_flags=(),
         crown_limit_by_garisenda=True,
+        constant_volume_assumptions=(),
         inputs=(k_record,),
         equations=("i(z) = k (z0 - z)",),
         source="A test double.",
@@ -119,3 +120,119 @@ def building_check(profile):
         acceptable_category=2,
         interaction="greenfield",
     )
+
+
+# Golden case G of the horizontal-movement spec: z0 = 20 m, D = 6 m, V_L = 1 %;
+# the surface trough with k = 0.5 has i = 10 m and S_max = 11.280 mm.
+G_TROUGH_WIDTH = 10.0
+G_MAXIMUM_SETTLEMENT = 11.280e-3
+G_SLOPE_AT_I = 6.8416e-4
+G_CURVATURE_AT_AXIS = -1.1280e-4
+
+
+def golden_tunnel(**changes):
+    """Case G's tunnel: on the y axis, z0 = 20 m, D = 6 m."""
+    arguments = {
+        "reference_point": (0, 0),
+        "azimuth": 0 * gs.units.degree,
+        "diameter": 6.0,
+        "axis_depth": 20.0,
+    }
+    arguments.update(changes)
+    return gs.sources.IdealizedTunnel(**arguments)
+
+
+def surface_trough(horizontal_movement, tunnel=None):
+    """Case G's surface trough, k = 0.5, V_L = 1 %."""
+    return gs.sources.transverse_surface_trough(
+        tunnel or golden_tunnel(),
+        volume_loss=1 * gs.units.percent,
+        trough_width_parameter=0.5,
+        horizontal_movement=horizontal_movement,
+    )
+
+
+def trough_at_depth(horizontal_movement, tunnel=None, width=None):
+    """Case G's tunnel with the trough at depth, Mair's width unless given."""
+    return gs.sources.transverse_trough(
+        tunnel or golden_tunnel(),
+        volume_loss=1 * gs.units.percent,
+        trough_width=width or gs.sources.mair_trough_width(),
+        horizontal_movement=horizontal_movement,
+    )
+
+
+def golden_line(start, end, utility_id="G-1"):
+    """A 0.3 m utility from (station, offset, depth) ends, about case G's tunnel."""
+    t = golden_tunnel()
+
+    def point(station, offset, depth):
+        return [
+            t.reference_x + station * t.tangent[0] + offset * t.normal[0],
+            t.reference_y + station * t.tangent[1] + offset * t.normal[1],
+            depth,
+        ]
+
+    return gs.utilities.Utility(
+        utility_id=utility_id,
+        vertices=np.array([point(*start), point(*end)]),
+        diameter=0.3,
+    )
+
+
+def drawn_lines(axs):
+    """Each panel's lines by gid, as (x, y) arrays, for comparing two figures.
+
+    A gid drawn more than once (a zone end on each zone) is keyed by its
+    occurrence too: ``zone_end``, ``zone_end#1`` and so on.
+    """
+    panels = []
+    for ax in axs:
+        lines = {}
+        for item in ax.get_lines():
+            gid = item.get_gid()
+            if not gid:
+                continue
+            key, count = gid, 1
+            while key in lines:
+                key, count = f"{gid}#{count}", count + 1
+            lines[key] = (np.asarray(item.get_xdata()), np.asarray(item.get_ydata()))
+        panels.append(lines)
+    return panels
+
+
+def not_given_notes(ax):
+    """The texts of a panel's notes that something isn't given, by gid."""
+    return {
+        item.get_gid(): item.get_text()
+        for item in ax.texts
+        if str(item.get_gid()).startswith("not_given:")
+    }
+
+
+def assert_drawn_as_with_the_method(without, method, missing):
+    """Every line but those in `missing` (panel, gid) is drawn as with the method.
+
+    Lines are compared at the stations drawn without it, each matched to the
+    method's at the same distance (within 1e-9 m).
+    """
+    for panel, (lines, expected) in enumerate(
+        zip(drawn_lines(without), drawn_lines(method), strict=True)
+    ):
+        absent = {gid for where, gid in missing if where == panel}
+        assert set(lines) == set(expected) - absent, panel
+        for gid, (x, y) in lines.items():
+            # Without horizontal movement, its critical points aren't stations:
+            # every station drawn is one of the method's, with the same value.
+            other_x, other_y = expected[gid]
+            if len(x) == len(other_x):
+                np.testing.assert_array_equal(x, other_x, err_msg=gid)
+                np.testing.assert_allclose(
+                    y, other_y, rtol=1e-12, atol=1e-15, err_msg=gid
+                )
+                continue
+            nearest = np.abs(np.asarray(x, dtype=float)[:, None] - other_x).argmin(1)
+            np.testing.assert_allclose(x, other_x[nearest], rtol=0, atol=1e-9)
+            np.testing.assert_allclose(
+                y, other_y[nearest], rtol=1e-12, atol=1e-15, err_msg=gid
+            )

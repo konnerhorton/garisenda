@@ -14,6 +14,7 @@ trough = gs.sources.transverse_trough(
     tunnel,
     volume_loss=1.0 * u.percent,
     trough_width=gs.sources.mair_trough_width(),
+    horizontal_movement=gs.sources.constant_volume(),
 )
 pipe = gs.utilities.perpendicular_utility(
     tunnel,

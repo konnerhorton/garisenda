@@ -59,6 +59,7 @@ def trough(width=None, azimuth=0.0):
         tunnel(azimuth),
         volume_loss=1 * u.percent,
         trough_width=width if width is not None else oteo(),
+        horizontal_movement=gs.sources.constant_volume(),
     )
 
 
@@ -111,7 +112,10 @@ def test_settlement_at_depth(azimuth, make, case):
 
 def surface_trough(azimuth=0.0):
     return gs.sources.transverse_surface_trough(
-        tunnel(azimuth), volume_loss=1 * u.percent, trough_width_parameter=0.5
+        tunnel(azimuth),
+        volume_loss=1 * u.percent,
+        trough_width_parameter=0.5,
+        horizontal_movement=gs.sources.toward_axis(),
     )
 
 
@@ -640,6 +644,7 @@ def test_inputs_are_recorded(make, argument, name, judgment):
         "trough_width",
         argument,
         "depth_volume_ratio",
+        "horizontal_movement",
         *CONSTANTS,
     ]
     records = {entry.name: entry for entry in source.inputs}
@@ -653,15 +658,17 @@ def test_inputs_are_recorded(make, argument, name, judgment):
 
 
 def test_the_method_record_cites_oteo():
-    (method,) = trough(oteo()).method
+    method, horizontal = trough(oteo()).method
     assert "Oteo et al. (2003)" in method.source
     assert "Fig. 13, p. 61" in method.source
-    assert "Taylor 1995, p. 125" in method.source
-    assert "the source gives none" in method.source
+    assert "Taylor (1995)" in horizontal.source
+    assert "by garisenda: its source gives no horizontal movement" in (
+        horizontal.source
+    )
     assert "S(o, z) = theta(z) (Q / i) exp(-r^2 / 2), r = o / i" in method.equations
     assert "i0 = k z0" in method.equations
     assert "i(z) = i0 (1 - 2 z / (2 z0 + D)) = i0 (z_i - z) / z_i" in (method.equations)
-    (method,) = trough(oteo_sagaseta()).method
+    method, _ = trough(oteo_sagaseta()).method
     assert "after Sagaseta & Oteo (1974)" in method.source
     assert "Oteo et al. (2003)" in method.source
     assert "Díez Rubio & Oteo Mazo (2014)" in method.source

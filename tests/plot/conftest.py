@@ -14,7 +14,10 @@ def tunnel():
 
 def trough():
     return gs.sources.transverse_surface_trough(
-        tunnel(), volume_loss=1 * u.percent, trough_width_parameter=0.5
+        tunnel(),
+        volume_loss=1 * u.percent,
+        trough_width_parameter=0.5,
+        horizontal_movement=gs.sources.toward_axis(),
     )
 
 
@@ -60,13 +63,24 @@ def case_d():
     return gs.movement_profile(utility, trough(), spacing=5.0)
 
 
-def pipe_check(**limits):
+METHOD = "constant volume"
+"""The checks' horizontal movement unless a test gives another (None: none)."""
+
+
+def _method(horizontal_movement):
+    if horizontal_movement == METHOD:
+        return gs.sources.constant_volume()
+    return horizontal_movement
+
+
+def pipe_check(*, horizontal_movement=METHOD, **limits):
     """Case A of the M3 (a) spec, checked at a 1 m interval."""
     tunnel_ = tunnel()
     source = gs.sources.transverse_trough(
         tunnel_,
         volume_loss=1 * u.percent,
         trough_width=linear_width_double(0.5),
+        horizontal_movement=_method(horizontal_movement),
     )
     utility = gs.utilities.perpendicular_utility(
         tunnel_,
@@ -104,13 +118,14 @@ def checked():
     return pipe_check()
 
 
-def jointed_check(**limits):
+def jointed_check(*, horizontal_movement=METHOD, **limits):
     """Case J-A of the M3 (b) spec: case A's pipe in 4 m lengths."""
     tunnel_ = tunnel()
     source = gs.sources.transverse_trough(
         tunnel_,
         volume_loss=1 * u.percent,
         trough_width=linear_width_double(0.5),
+        horizontal_movement=_method(horizontal_movement),
     )
     utility = gs.utilities.perpendicular_utility(
         tunnel_,
@@ -158,13 +173,14 @@ def building_check_with(**changes):
     from offset -30 m to +30 m, 9 m high on a foundation 1.5 m down; the
     Burland & Wroth beam, a 2.5 i cut-off and acceptable category 2.
     `changes` replace the wall's arguments (``wall``), the trough's
-    (``volume_loss``) or the check's judgments.
+    (``volume_loss``, ``horizontal_movement``) or the check's judgments.
     """
     tunnel_ = tunnel()
     source = gs.sources.transverse_trough(
         tunnel_,
         volume_loss=changes.pop("volume_loss", 1.5 * u.percent),
         trough_width=linear_width_double(0.5),
+        horizontal_movement=_method(changes.pop("horizontal_movement", METHOD)),
     )
     wall = {
         "building_id": "W-1",
@@ -217,7 +233,10 @@ def twin_building_check():
     source = gs.superpose(
         **{
             name: gs.sources.transverse_surface_trough(
-                reference, volume_loss=1 * u.percent, trough_width_parameter=0.5
+                reference,
+                volume_loss=1 * u.percent,
+                trough_width_parameter=0.5,
+                horizontal_movement=gs.sources.toward_axis(),
             )
             for name, reference in (("north", north), ("south", south))
         }

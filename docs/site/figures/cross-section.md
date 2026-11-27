@@ -13,7 +13,7 @@ The section across the tunnel at the tunnel station a utility crosses: the troug
 Three panels share the offset from the tunnel axis ([Conventions](../conventions.md) gives the signs):
 
 1. **Settlement** at the utility's depth, its axis pointing down.
-2. **Horizontal movement** at the utility's depth, perpendicular to the tunnel. The ground moves toward the axis, so it is positive left of the axis and negative right of it.
+2. **Horizontal movement** at the utility's depth, perpendicular to the tunnel, by the source's `horizontal_movement` method. The ground moves toward the axis, or toward a point below it, so it is positive left of the axis and negative right of it. With `horizontal_movement=None` the panel draws no trough and says it isn't given; over several tunnels, each tunnel's own trough is still drawn where its source gives one, but not their sum.
 3. **The section**, to scale: the ground surface, the tunnel's bore and axis, the utility as a band of its diameter at its axis depth, and the axis depth z₀ and cover C.
 
 On the first two, the curve is the trough, drawn past the utility's ends to three [trough widths](../conventions.md#the-trough-width) (3i) either side of the axis, which holds 99.7 % of the trough's volume; the points are the result's stations along the utility, from its values. The dotted lines are the inflection points, at ±i.

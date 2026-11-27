@@ -48,6 +48,7 @@ def troughs(draw):
         draw(tunnels()),
         volume_loss=draw(st.floats(0.1, 5.0)) * u.percent,
         trough_width=draw(widths()),
+        horizontal_movement=gs.sources.constant_volume(),
     )
 
 
@@ -156,9 +157,13 @@ def test_oteo_settlement_at_the_surface_is_m1(
         trough_width=gs.sources.oteo_trough_width(
             trough_width_parameter=k, depth_volume_ratio=theta
         ),
+        horizontal_movement=gs.sources.constant_volume(),
     )
     theirs = gs.sources.transverse_surface_trough(
-        tunnel, volume_loss=volume_loss * u.percent, trough_width_parameter=k
+        tunnel,
+        volume_loss=volume_loss * u.percent,
+        trough_width_parameter=k,
+        horizontal_movement=gs.sources.toward_axis(),
     )
     x, y, _ = point(mine, station, offset, 0.0)
     a = mine.evaluate(x=x, y=y, depth=0.0)

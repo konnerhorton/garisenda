@@ -83,6 +83,10 @@ The result's `assumptions` list them, with the barrel's:
 - **Small angles:** rotation is a difference of slopes, not of their arctangents. At slopes of 10⁻³ the two differ by about one part in a million.
 - **The opening is checked at the pipe's axis.** The outer opening and the closure are reported only.
 
+## Without horizontal movement
+
+With a trough made with `horizontal_movement=None`, the movement along the pipe isn't given, so joint pullout isn't determined, and each joint's opening and closure are NaN; the barrels' axial checks aren't determined either. Joint rotation is still checked where the rotation is given, as on a level pipe square to the tunnel. A flag names what isn't determined. See [Below the surface](below-the-surface.md#without-horizontal-movement).
+
 ## Why not Eq. 5
 
 Bracegirdle et al. (1996) also give a conservative bound on joint rotation for one trough, θ = 2 tan⁻¹(S_max / (√(2π) i)), their Eq. 5. garisenda doesn't use it. Its derivation, in Attewell et al. (1986), hasn't been read, and it doesn't match the worst joint of the geometry for every pipe length: for pipe lengths between about 1.03 i and 2.35 i, the joint at the trough's center rotates more than Eq. 5 gives. Joints computed individually are what the paper gives as the primary method. See [`gs.check_jointed_pipe`](../reference/garisenda.md#garisenda.check_jointed_pipe).

@@ -13,7 +13,10 @@ tunnel = gs.sources.IdealizedTunnel(
 
 # --8<-- [start:trough]
 trough = gs.sources.transverse_surface_trough(
-    tunnel, volume_loss=1.0 * u.percent, trough_width_parameter=0.5
+    tunnel,
+    volume_loss=1.0 * u.percent,
+    trough_width_parameter=0.5,
+    horizontal_movement=gs.sources.toward_axis(),
 )
 # --8<-- [end:trough]
 
@@ -54,6 +57,7 @@ def crossing(volume_loss, trough_width_parameter):
         tunnel,
         volume_loss=volume_loss,
         trough_width_parameter=trough_width_parameter,
+        horizontal_movement=gs.sources.toward_axis(),
     )
     return gs.movement_profile(water_main, trough, spacing=1 * u.m)
 

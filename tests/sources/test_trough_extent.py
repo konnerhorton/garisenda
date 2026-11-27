@@ -20,7 +20,10 @@ def tunnel():
 def surface():
     # i = 0.5 * 20 = 10 m, so 2.5 i = 25 m.
     return gs.sources.transverse_surface_trough(
-        tunnel(), volume_loss=1 * u.percent, trough_width_parameter=0.5
+        tunnel(),
+        volume_loss=1 * u.percent,
+        trough_width_parameter=0.5,
+        horizontal_movement=gs.sources.toward_axis(),
     )
 
 
@@ -30,6 +33,7 @@ def at_depth():
         tunnel(),
         volume_loss=1 * u.percent,
         trough_width=linear_width_double(0.5),
+        horizontal_movement=gs.sources.constant_volume(),
     )
 
 
@@ -92,7 +96,10 @@ def twins(offset=15.0):
     return gs.superpose(
         **{
             name: gs.sources.transverse_surface_trough(
-                part, volume_loss=1 * u.percent, trough_width_parameter=0.5
+                part,
+                volume_loss=1 * u.percent,
+                trough_width_parameter=0.5,
+                horizontal_movement=gs.sources.toward_axis(),
             )
             for name, part in (("north", north), ("south", south))
         }
@@ -120,12 +127,16 @@ def test_superposition_names_the_source_of_an_error():
     south = north.parallel(offset=15.0, diameter=6.0, axis_depth=20.0)
     source = gs.superpose(
         north=gs.sources.transverse_surface_trough(
-            north, volume_loss=1 * u.percent, trough_width_parameter=0.5
+            north,
+            volume_loss=1 * u.percent,
+            trough_width_parameter=0.5,
+            horizontal_movement=gs.sources.toward_axis(),
         ),
         south=gs.sources.transverse_trough(
             south,
             volume_loss=1 * u.percent,
             trough_width=linear_width_double(0.5),
+            horizontal_movement=gs.sources.constant_volume(),
         ),
     )
     with pytest.raises(ValueError, match=r"^south: The trough's extent"):
