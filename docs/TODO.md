@@ -191,3 +191,9 @@ From a whole-package review at `4862720` (after horizontal movement), with three
 - `elevation_reference="invert"` raises with the three valid values. Add that an invert is inside the pipe: add the wall thickness and use `"bottom"`. Trial A had to assume a wall thickness for a 12-inch cast iron main.
 - The building profile figure: the "beyond the cut-off: not assessed" label overlaps the "settlement limit" label, and a zone's "bending" and "diagonal" labels overlap when their strains are close. Seen in trial C's figure (wall −5 m to 35 m, i ≈ 9.7 m, 2.5 i cut-off).
 - Twin tunnels with the alignment between the bores still need a dummy tunnel as the reference (#18's remaining part, trial A again).
+
+## Unchecked limits (2026-11-27)
+
+### 43. How far past a utility's ends the end flag searches · Claude · SPEC §8.3 · revisit in M5
+- **Provisional, from the unchecked-limits plan review:** the search past each end stops at 100 m, and a sloping utility's descending extension stops at the shallowest tunnel crown, so it never enters a bore. Both are stand-ins until real geometry exists.
+- **In M5:** with real alignments and polylines, decide how far the search runs (to 3 trough widths without a fixed cap, or past the polyline's own next segment), and how an extension that descends toward a bore or runs nearly parallel to a tunnel (#37) is handled.

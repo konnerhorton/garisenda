@@ -178,3 +178,120 @@ Docs and outputs:
 Hand values are compared at 0.5 % plus half a unit in the last printed digit (CLAUDE.md); distances with
 `np.isclose(..., rtol=0, atol=1e-6)` for critical distances found in closed form, and 1e-6 m for the root-found ones,
 the finder's tolerance being 1e-9 m.
+
+## Plan
+
+Five build commits, each with lint, format, mypy and the tests green (`uv run ruff check . && uv run ruff format
+--check . && uv run mypy && uv run pytest`). Sessions: steps 1–3 on Opus, 4 on Sonnet, 5 on Opus. New test helpers (the
+i = 9 m and i = 10 m surface troughs, a utility from offsets, the twin tunnels) go in `tests/doubles.py`.
+
+Found while planning, which correct the spec:
+- **The checks don't inherit the profile's flags.** `barrel` (`utilities/_continuous_pipe.py:407`, which the jointed
+  pipe calls too) recomputes its rows with `profile_rows` at its own stations and takes only the source's flags. The
+  #36 flag reaches the checks that way, since it is the source's; the end flag doesn't, so step 3 adds it in `barrel`.
+  The spec's "with no code of their own" is wrong for the end flag; step 3 corrects it, and SPEC §8.3's "so every check
+  carries it" stays true.
+- **`trough_extent` raises on a sloping segment** for the trough at depth (`_transverse_trough.py:492`, the width
+  varies with depth), so the search extent can't be asked on the utility's own line when it slopes (step 2).
+- **There is no movement profile guide.** The section on stations is getting started's paragraph on stations
+  (`docs/site/getting-started.md:50`) and the profile figure page's marks (`docs/site/figures/profile.md:24`).
+- **The example outputs aren't committed:** `docs/prepare_site.py` writes them to `docs/site/img/generated/`, which is
+  ignored. "Regenerated" means rebuilt and read, and an example changed where its utility is flagged by mistake.
+
+### 1. `unchecked-limits: flag the Gaussian troughs' unchecked ranges` (Opus)
+- `src/garisenda/sources/_trough_width.py`: `TroughWidth` gains `unchecked: tuple[str, ...]`, one phrase per
+  unchecked input of the method with its value (docstring beside `range_flags`). `oteo_trough_width`:
+  `("k = 0.35, which Oteo et al. (2003) give as of the order of 0.5-0.6 from Madrid measurements (p. 59), not as a
+  range",)` with the value formatted `:.3g`; Mair's and Oteo & Sagaseta's `()`. `OTEO_K_ASSUMPTIONS` deleted; the
+  docstring's "No range is checked for k" points to the flag.
+- `src/garisenda/sources/_transverse.py`: the `"No validity range is checked…"` assumption deleted; `_movement` adds
+  `Flag("within", reason, limit, every point)` after the below-surface flag. Reason, built from the trough: "No
+  validity range is checked for k = 0.5, volume loss 1.5 % or z0/D = 3.33: the sources that would set them aren't
+  verified yet." Limit: "none checked yet; the sources' ranges aren't verified". Both texts as module constants with
+  placeholders, so the tests and the docs can quote them.
+- `src/garisenda/sources/_transverse_trough.py`: the same, naming volume loss and z0/D, then the width's `unchecked`;
+  its assumption deleted. The flag doesn't change `verdict` (a `within` flag), so the crown and range flags' verdicts
+  are as now.
+- `_superposition.py`: no change (it already names each source's flags).
+- Tests (AC 1–5): `tests/sources/test_transverse.py`, `test_transverse_trough.py` (each width method, with η and θ
+  out of range beside it), `test_oteo_trough_width.py` (the k text, page 59; the old assumption test replaced),
+  `test_superposition.py` (twin tunnels, one flag each, named), `test_horizontal_movement.py` (`None`: both flags),
+  `test_loganathan_poulos.py` (its flag unchanged). Existing assertions of `warnings == ()` or empty flags on these
+  sources (about 19, in those files, `tests/profile/test_movement_profile.py`, `tests/utilities/test_continuous_pipe.py`
+  and `tests/buildings/test_check_building.py`) change to "only the unchecked-range flag", through one helper in
+  `doubles.py` so the text isn't copied.
+
+### 2. `unchecked-limits: flag a utility that ends short of the trough's peaks` (Opus)
+- `src/garisenda/profile/_ends.py` (new):
+  - `END_MARGIN = 3.0` (m) and `END_SEARCH_MULTIPLE = 3.0`, recorded by `movement_profile` as `end_margin` and
+    `end_search_multiple`, kind "constant or setting", on a utility's profile only (AC 14).
+  - `END_SEARCH_REACH = 100.0` (m), how far past each end the search may go, recorded as `end_search_reach`, kind
+    "constant or setting", beside them (provisional, TODO #43).
+  - `search_ends(utility, source) -> EndSearch`: the extension before the first vertex and after the last (m, ≥ 0)
+    and the critical distances on the extended line, shifted so 0 is the first vertex.
+    1. The extent: `source.trough_extent(multiple=3)` on a probe line, the utility's plan line extended 100 m each
+       way, level at depth 0 (🟡: level, so every source answers whatever the utility's slope; at the surface, where
+       every phase-1 trough is widest or as wide, so the extent isn't short). Plan distances convert to distances
+       along the utility by its horizontal fraction |(a_x, a_y)|. None, or an end beyond the extent: no extension past
+       it. The probe's 100 m (decided at the plan review) also bounds the search on a nearly parallel utility (TODO
+       #37), which would otherwise run to 3 i / sin of its angle to the tunnel. An end whose extension is cut short by
+       it says so in its reason, if it is flagged: the peaks past 100 m weren't searched.
+    2. A sloping utility's rising extension stops at depth 0 (AC 15), and its descending one at the shallowest crown
+       of the source's tunnels (decided at the plan review), so the search never enters a bore; for a superposition,
+       through `sources/_superposition.py`'s `tunnels()`. Both are provisional until M5's geometry (TODO #43).
+    3. One `critical_distances` call over the whole extended line (spec decision 2).
+  - `end_flags(search, length, distance) -> tuple[Flag, ...]`: one `marginal` flag per end with a critical distance
+    beyond it or within 3 m inside it; points are the rows with distance ≤ 3 m (first vertex) or ≥ L − 3 m (last).
+    Reason: "The trough's quantities peak or change sign 12.588 m beyond the utility's first vertex, where strains
+    aren't checked. Extend it past its first vertex by at least 15.588 m, so that point is 3 m inside it." (Inside the
+    end: "2.679 m inside its last vertex, closer than 3 m".)
+    Limit: "every peak or sign change of the trough at least 3 m inside the utility's ends (3 m is provisional)".
+  - `with_end_flags(values, flags)`: sets `verdict` to the worse of its own and `marginal` at the flags' points.
+- `src/garisenda/profile/_movement_profile.py`: for a `Utility`, `search_ends` replaces the plain
+  `critical_distances` call; its distances within [0, L] become the stations (filtered, not clipped, since the ones
+  outside are the extension's), then `end_flags` and `with_end_flags`; validity is the worst with them. A `Building`
+  keeps the plain call. Docstring: the flag, the constants, the search. On a root-finding source the in-asset critical
+  distances now come from the longer line: the same zeros, within the finder's 1e-9 m, so the existing golden values
+  hold.
+- Errors: a `ValueError` from the search is raised as the profile's now, naming the utility; the crown stop means it
+  isn't a bore on the extension.
+- Tests: `tests/profile/test_utility_ends.py` (new): AC 6–10 against the hand values in the spec
+  (`atol=1e-6`), each reason's numbers parsed and compared; AC 11 with `transverse_trough` (Mair's width) and
+  `loganathan_poulos`, expected values from the source's `critical_distances` on a line 20 i long; AC 12; AC 14,
+  with the reach; AC 15 (a two-vertex utility rising to 0.5 m deep at its last vertex, short and long; one descending
+  toward the tunnel stops at its crown); a utility whose needed extension is past 100 m; AC 16 (cases 6 and 7 with
+  `horizontal_movement=None`); the verdict column at the flag's points. `tests/profile/test_movement_profile.py`:
+  utilities that are now flagged by design are lengthened, or the flag asserted.
+
+### 3. `unchecked-limits: carry the end flag into the pipe checks` (Opus)
+- `src/garisenda/utilities/_continuous_pipe.py`: `barrel` calls `search_ends` and `end_flags` at its own rows and
+  `with_end_flags` before the strains, adds the flags beside the source's, and takes them into the verdict. A second
+  search per check (🟡: recomputed rather than read back from the profile's warnings, since a flag can't say which end
+  it is when both cover every row of a short utility). The jointed pipe inherits it through `barrel`; check that its
+  joint rows' verdicts follow.
+- Both checks' docstrings: the end flag beside the existing ends flag (which is about discrete values, not the
+  trough), and that `passes` isn't changed by it.
+- `docs/work/unchecked-limits.md`: the spec's "with no code of their own" corrected.
+- Tests (AC 13): `tests/utilities/test_continuous_pipe.py`, `test_jointed_pipe.py` (case 6: `marginal`, the two end
+  flags with points at the check's rows, `passes` as without them); `tests/test_sweep.py` (a row's `validity`
+  `marginal` and `warnings` counting the flags). Existing check tests on short utilities lengthened or asserted.
+
+### 4. `unchecked-limits: document the warnings and how far a utility runs` (Sonnet)
+- `docs/site/getting-started.md`: the warning box says the result says so in its warnings; the "No validity range is
+  checked" bullet (line 78) says it's flagged; the stations paragraph (line 50) says how far the utility has to run.
+- `docs/site/guides/continuous-pipes.md`, `jointed-pipes.md`: under "The ends", how far a pipe has to run (past the
+  last peak by 3 m), what the flag says, and that the pipe's ends are where the assessment stops, not the pipe.
+- `docs/site/figures/profile.md`: a flagged end is shaded amber.
+- `docs/site/examples/*.py`: build the site, read every output (`docs/site/img/generated/*.txt`); lengthen any
+  example's utility that is end-flagged unless the page shows it on purpose (AC 17).
+- Tests: `tests/docs/test_site.py` and `tests/test_published_text.py` as they are.
+
+### 5. `unchecked-limits: close out` (Opus)
+- Look at the profile, check and sweep figures (AC 18): the footers' new lines legible, a flagged end shaded. A short
+  utility's figure is built for the look, not shipped.
+- `CHANGELOG.md`: the warning on unchecked ranges and the end flag, in the user's words.
+- `STATUS.md`: the "Decided, not built" line loses both items; the unit under Done.
+- `docs/TODO.md`: #15 and #36 deleted; #2 says its ranges replace the unchecked-range flag; #43 kept for M5.
+- `SPEC.md`: §8.3 checked against what was built (the probe line at the surface, the second search in the checks);
+  §5.2 as is.
+- Newer Pythons and the dependency floors, before the merge.
